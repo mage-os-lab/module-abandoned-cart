@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+
+/** @var \Magento\Framework\View\Element\Template $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$request = $block->getRequest();
+// The campaign parameters of the link follow to the POST; Restore filters them again.
+$query = array_filter(
+    array_intersect_key($request->getParams(), array_flip(['utm_source', 'utm_medium', 'utm_campaign'])),
+    'is_string'
+);
+$action = $block->getUrl('abandonedcart/reminder/restore', [
+    '_secure' => true,
+    '_query' => [
+        'id' => (int) $request->getParam('id'),
+        'token' => (string) $request->getParam('token'),
+    ] + $query,
+]);
+?>
+<form method="post" action="<?= $escaper->escapeUrl($action) ?>" class="my-6">
+    <p class="mb-4">
+        <?= $escaper->escapeHtml(__('Your cart is saved. Click below to get it back.')) ?>
+    </p>
+    <button type="submit" class="action primary btn btn-primary">
+        <span><?= $escaper->escapeHtml(__('Return to my cart')) ?></span>
+    </button>
+</form>

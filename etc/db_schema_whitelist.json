@@ -6,6 +6,9 @@
             "abandoned_reminder_token": true,
             "abandoned_reminder_failures": true,
             "abandoned_reminder_retry_at": true
+        },
+        "index": {
+            "QUOTE_IS_ACTIVE_ABANDONED_REMINDER_COUNT_STORE_ID_UPDATED_AT": true
         }
     },
     "mageos_abandoned_cart_optout": {

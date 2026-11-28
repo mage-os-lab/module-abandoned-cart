@@ -2,6 +2,18 @@
 
 All notable changes to this module are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Upgrade: the update adds an index to the `quote` table. It is built online by InnoDB, but takes a while on a large table: run `setup:upgrade` outside peak hours.
+
+### Changed
+
+- The cart link of a reminder now opens a page with a *Return to my cart* button instead of restoring the cart straight away. Mail scanners and link previews that open the link no longer take the guest's cart, close it, or count as a followed link.
+
+### Fixed
+
+- The reminder cron no longer reads most of the `quote` table on every run: a new index serves the search for due carts.
+
 ## [1.5.0] - 2026-11-28
 
 Reminders can carry a single-use coupon, the admin lists the history of every reminder with the reason when one was not sent, and the report credits only orders placed within an attribution window.

@@ -8,7 +8,7 @@ use MageOS\AbandonedCart\Model\ReminderLink;
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Config\ScopeConfigInterface;
-use Magento\Framework\App\RequestInterface;
+use Magento\Framework\App\Request\Http;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\Result\RedirectFactory;
@@ -16,16 +16,25 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Message\ManagerInterface;
+use Magento\Framework\View\Page\Config as PageConfig;
+use Magento\Framework\View\Page\Title;
+use Magento\Framework\View\Result\Page;
+use Magento\Framework\View\Result\PageFactory;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
 /**
- * Tests the campaign parameters the cart link carries to the cart page.
+ * Tests the campaign parameters the cart link carries to the cart page, and that opening the link changes nothing.
  */
 class RestoreCampaignTest extends TestCase
 {
+    /**
+     * @var int Rows updates made through the reminder link service (click recorded)
+     */
+    private int $updates = 0;
+
     /**
      * Behind Varnish the link reaches Magento without its utm_* parameters: the cart page still gets those of the
      * reminder the link belongs to.
@@ -36,6 +45,7 @@ class RestoreCampaignTest extends TestCase
             ['utm_source' => 'abandoned_cart', 'utm_medium' => 'email', 'utm_campaign' => 'reminder_2'],
             $this->cartPageQuery(true, [])
         );
+        $this->assertSame(1, $this->updates, 'The POST records the click.');
     }
 
     /**
@@ -58,13 +68,23 @@ class RestoreCampaignTest extends TestCase
     }
 
     /**
+     * Opening the link (GET, as a mail scanner does) shows the restore button: no click recorded, no redirect.
+     */
+    public function testGetOnlyShowsThePage(): void
+    {
+        $this->assertNull($this->cartPageQuery(true, [], false));
+        $this->assertSame(0, $this->updates);
+    }
+
+    /**
      * Query of the cart page the link of reminder 2 of a customer cart redirects to
      *
      * @param bool $utmEnabled
      * @param array<string, string> $incomingUtm
-     * @return array<string, string>
+     * @param bool $isPost
+     * @return array<string, string>|null null when no redirect was made
      */
-    private function cartPageQuery(bool $utmEnabled, array $incomingUtm): array
+    private function cartPageQuery(bool $utmEnabled, array $incomingUtm, bool $isPost = true): ?array
     {
         $quote = (new ReflectionClass(Quote::class))->newInstanceWithoutConstructor();
         $quote->setData([
@@ -77,7 +97,8 @@ class RestoreCampaignTest extends TestCase
         $quotes = $this->createStub(CartRepositoryInterface::class);
         $quotes->method('get')->willReturn($quote);
 
-        $request = $this->createStub(RequestInterface::class);
+        $request = $this->createStub(Http::class);
+        $request->method('isPost')->willReturn($isPost);
         $params = ['id' => '7', 'token' => 'token'] + $incomingUtm;
         $request->method('getParam')->willReturnCallback(fn (string $key) => $params[$key] ?? null);
         $request->method('getParams')->willReturn($params);
@@ -96,6 +117,12 @@ class RestoreCampaignTest extends TestCase
         );
         $redirects = $this->createStub(RedirectFactory::class);
         $redirects->method('create')->willReturn($redirect);
+        $pages = $this->createStub(PageFactory::class);
+        $pageConfig = $this->createStub(PageConfig::class);
+        $pageConfig->method('getTitle')->willReturn($this->createStub(Title::class));
+        $page = $this->createStub(Page::class);
+        $page->method('getConfig')->willReturn($pageConfig);
+        $pages->method('create')->willReturn($page);
 
         (new Restore(
             $request,
@@ -105,7 +132,8 @@ class RestoreCampaignTest extends TestCase
             $quotes,
             $this->createStub(ManagerInterface::class),
             $redirects,
-            $config
+            $config,
+            $pages
         ))->execute();
         return $query;
     }
@@ -125,6 +153,9 @@ class RestoreCampaignTest extends TestCase
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
         $connection->method('fetchOne')->willReturn('2');
+        $connection->method('update')->willReturnCallback(function () {
+            return ++$this->updates;
+        });
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);
