@@ -12,6 +12,7 @@ use Magento\Catalog\Model\Product\Configuration\Item\ItemResolverInterface;
 use Magento\Framework\App\Area;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Select;
 use Magento\Framework\DB\Sql\Expression;
 use Magento\Framework\Pricing\PriceCurrencyInterface;
 use Magento\Framework\UrlInterface;
@@ -306,8 +307,14 @@ class SendReminders
         if ($minSubtotal > 0) {
             $quotes->addFieldToFilter('base_subtotal', ['gteq' => $minSubtotal]);
         }
-        $select = $quotes->getSelect()
-            ->columns(['reminder_email' => $email])
+        // The e-mail lookup runs once per candidate cart, in a derived table, instead of once per condition below.
+        $select = $quotes->getSelect();
+        $candidates = (clone $select)->reset(Select::COLUMNS)
+            ->columns(['quote_id' => 'entity_id', 'reminder_email' => $email]);
+        $email = 'candidate.reminder_email'; // the conditions below read the computed column
+        $select->reset(Select::FROM)->reset(Select::COLUMNS)->reset(Select::WHERE)
+            ->from(['candidate' => $candidates], ['reminder_email'])
+            ->join(['main_table' => $quotes->getMainTable()], 'main_table.entity_id = candidate.quote_id', '*')
             ->where("$email IS NOT NULL")
             ->where('NOT EXISTS (' . $connection->select()
                 ->from(['optout' => $quotes->getTable('mageos_abandoned_cart_optout')], [new Expression('1')])

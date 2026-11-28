@@ -45,7 +45,7 @@ class ReminderLinksTest extends AbstractController
     public function testRestoreCopiesTheGuestCartIntoTheVisitorCart(): void
     {
         $this->logReminder();
-        $this->dispatch($this->link('restore'));
+        $this->post($this->link('restore'));
 
         $this->assertRedirect($this->stringContains('checkout/cart'));
         $sessionQuote = $this->_objectManager->get(CheckoutSession::class)->getQuote();
@@ -57,18 +57,33 @@ class ReminderLinksTest extends AbstractController
     }
 
     /**
+     * Opening the cart link only shows the button that restores the cart: a mail scanner following it neither closes
+     * the reminded cart nor records a click.
+     */
+    public function testRestoreGetOnlyAsksForConfirmation(): void
+    {
+        $this->logReminder();
+        $this->dispatch($this->link('restore'));
+
+        $this->assertStringContainsString('<form method="post"', $this->getResponse()->getBody());
+        $this->assertSame('1', (string) $this->quoteValue($this->cartId(), 'is_active'));
+        $this->assertNull($this->loggedRows($this->cartId())[0]['clicked_at']);
+        $this->assertNotSame($this->cartId(), (int) $this->_objectManager->get(CheckoutSession::class)->getQuoteId());
+    }
+
+    /**
      * A wrong or malformed token restores nothing.
      */
     public function testRestoreRefusesAWrongToken(): void
     {
-        $this->dispatch($this->link('restore', 'wrong'));
+        $this->post($this->link('restore', 'wrong'));
         $this->assertNotSame($this->cartId(), (int) $this->_objectManager->get(CheckoutSession::class)->getQuoteId());
         $this->assertSame('1', (string) $this->quoteValue($this->cartId(), 'is_active'));
         $this->resetRequest();
 
         $this->link('restore');
         $this->getRequest()->setParam('token', ['x']);
-        $this->dispatch('abandonedcart/reminder/restore');
+        $this->post('abandonedcart/reminder/restore');
         $this->assertRedirect($this->stringContains('checkout/cart'));
     }
 

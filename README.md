@@ -5,7 +5,7 @@
 Sends up to three reminder e-mails for abandoned carts, of customers and of guests, each with its own delay and template.
 
 - A cron job runs every 15 minutes and sends the reminders that are due, at most one per cart per run.
-- Guest carts are reminded once the e-mail entered at checkout is saved on the cart: after the shipping step on the Luma checkout, as soon as it is typed on Loki Checkout (see [Compatibility](#compatibility)). Their e-mail links to a page that puts the cart back in their session.
+- Guest carts are reminded once the e-mail entered at checkout is saved on the cart: after the shipping step on the Luma checkout, as soon as it is typed on Loki Checkout (see [Compatibility](#compatibility)). Their e-mail links to a page with a *Return to my cart* button that puts the cart back in their session. Opening the link changes nothing until the button is pressed, so a mail scanner that follows links (Safe Links, Proofpoint…) neither takes the cart nor counts as a click.
 - Recipients: newsletter subscribers only (default), or all customers and guests.
 - The e-mail lists the items still for sale with their image and price, and the subtotal. A cart whose products are all disabled or out of stock gets no e-mail.
 - Every reminder has a *Stop cart reminders* link, and a one-click `List-Unsubscribe` header (RFC 8058, expected by Gmail and Yahoo), that stops all reminders to that address.
@@ -25,7 +25,7 @@ Mage-OS 3.6 and 4.x, and Magento Open Source 2.4.9: all share the Magento 2.4.9 
 The module adds nothing to any checkout: it reads the guest's e-mail where the checkout saved it, on the cart (`quote.customer_email`) or else on the cart address changed last (`quote_address.email`).
 
 - **Luma** (theme and checkout): supported. The checkout saves the guest e-mail with the shipping address, when the guest leaves the shipping step. Covered by the integration tests run in CI; the 1.4 changes were not run in a browser.
-- **Hyvä Theme**: supported. The only storefront page, the confirmation of the stop link, is a plain form styled for both Hyvä and Luma; the module registers itself for Hyvä's Tailwind build.
+- **Hyvä Theme**: supported. The two storefront pages, the confirmation of the cart link and of the stop link, are plain forms styled for both Hyvä and Luma; the module registers itself for Hyvä's Tailwind build. The cart link page was written after the stop link page, not run in a browser.
 - **Hyvä Checkout**: not verified, neither run nor read (no licensed install). Guests are reminded if it saves their e-mail in one of the two places above: check it on yours with the query under [Troubleshooting](#troubleshooting).
 - **Loki Checkout**: read from its source (2.8.2), not run. Its e-mail field saves the address on the cart (`quote.customer_email`) as soon as it is filled in, so guests are reminded without going past any step. To check: as a guest, type an e-mail in the checkout, leave, and look for the cart with the query under [Troubleshooting](#troubleshooting).
 - **Elasticsuite**: nothing to integrate; the module touches neither search nor product lists.
@@ -82,7 +82,7 @@ Each reminder sent then gets its own new code, generated with the length, format
 
 ### Campaign parameters and Varnish
 
-Magento's Varnish configuration removes `utm_*` parameters from the URL before the request reaches Magento, so the restore link cannot read them. It does not need to: the link's token identifies the cart, and the restore page rebuilds the parameters of the cart's last reminder from *Add Campaign Parameters to the Cart Link*, then redirects to `/checkout/cart/?utm_source=…`. Varnish strips them again on that request, but they stay in the address bar, where the analytics script reads them in the browser. The e-mail links still carry the parameters, which changes nothing: without Varnish the restore page gets the same values.
+Magento's Varnish configuration removes `utm_*` parameters from the URL before the request reaches Magento, so the restore link cannot read them. It does not need to: the link's token identifies the cart, and the restore page rebuilds the parameters of the cart's last reminder from *Add Campaign Parameters to the Cart Link*, and its *Return to my cart* button redirects to `/checkout/cart/?utm_source=…`. Varnish strips them again on that request, but they stay in the address bar, where the analytics script reads them in the browser. The e-mail links still carry the parameters, which changes nothing: without Varnish the restore page gets the same values.
 
 Custom templates made before 1.5 show no coupon: add `{{if coupon_code}}{{var coupon_code}}{{/if}}` to them, or rebuild them from *Abandoned Cart Reminder 1, 2, 3*.
 
