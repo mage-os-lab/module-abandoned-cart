@@ -16,6 +16,7 @@ use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Message\ManagerInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Page\Config as PageConfig;
 use Magento\Framework\View\Page\Title;
 use Magento\Framework\View\Result\Page;
@@ -34,6 +35,11 @@ class RestoreCampaignTest extends TestCase
      * @var int Rows updates made through the reminder link service (click recorded)
      */
     private int $updates = 0;
+
+    /**
+     * @var string|null Path of the last redirect
+     */
+    private ?string $path = null;
 
     /**
      * Behind Varnish the link reaches Magento without its utm_* parameters: the cart page still gets those of the
@@ -77,15 +83,39 @@ class RestoreCampaignTest extends TestCase
     }
 
     /**
-     * Query of the cart page the link of reminder 2 of a customer cart redirects to
+     * A customer's cart link opened where nobody is signed in leads to the sign-in page, then back to the cart.
+     */
+    public function testCustomerCartLinkAsksToSignIn(): void
+    {
+        $customerSession = $this->createMock(CustomerSession::class);
+        $customerSession->method('isLoggedIn')->willReturn(false);
+        $customerSession->expects($this->once())->method('setBeforeAuthUrl')
+            ->with('checkout/cart?utm_campaign=reminder_2');
+
+        $this->cartPageQuery(true, [], true, $customerSession);
+
+        $this->assertSame('customer/account/login', $this->path);
+    }
+
+    /**
+     * Query of the cart page the link of reminder 2 of a customer cart redirects to, signed in by default
      *
      * @param bool $utmEnabled
      * @param array<string, string> $incomingUtm
      * @param bool $isPost
+     * @param CustomerSession|null $customerSession
      * @return array<string, string>|null null when no redirect was made
      */
-    private function cartPageQuery(bool $utmEnabled, array $incomingUtm, bool $isPost = true): ?array
-    {
+    private function cartPageQuery(
+        bool $utmEnabled,
+        array $incomingUtm,
+        bool $isPost = true,
+        ?CustomerSession $customerSession = null
+    ): ?array {
+        if ($customerSession === null) {
+            $customerSession = $this->createStub(CustomerSession::class);
+            $customerSession->method('isLoggedIn')->willReturn(true);
+        }
         $quote = (new ReflectionClass(Quote::class))->newInstanceWithoutConstructor();
         $quote->setData([
             'id' => 7,
@@ -110,7 +140,8 @@ class RestoreCampaignTest extends TestCase
         $query = null;
         $redirect = $this->createStub(Redirect::class);
         $redirect->method('setPath')->willReturnCallback(
-            function (string $path, array $params) use (&$query, $redirect) {
+            function (string $path, array $params = []) use (&$query, $redirect) {
+                $this->path = $path;
                 $query = $params['_query'] ?? [];
                 return $redirect;
             }
@@ -123,17 +154,22 @@ class RestoreCampaignTest extends TestCase
         $page = $this->createStub(Page::class);
         $page->method('getConfig')->willReturn($pageConfig);
         $pages->method('create')->willReturn($page);
+        $url = $this->createStub(UrlInterface::class);
+        $url->method('getUrl')->willReturnCallback(
+            fn (string $path, array $params) => $path . '?utm_campaign=' . ($params['_query']['utm_campaign'] ?? '')
+        );
 
         (new Restore(
             $request,
             $this->link($quotes),
             $this->createStub(CheckoutSession::class),
-            $this->createStub(CustomerSession::class),
+            $customerSession,
             $quotes,
             $this->createStub(ManagerInterface::class),
             $redirects,
             $config,
-            $pages
+            $pages,
+            $url
         ))->execute();
         return $query;
     }

@@ -75,5 +75,10 @@
         <index referenceId="MAGEOS_ABANDONED_CART_ISSUE_CREATED_AT" indexType="btree">
             <column name="created_at"/>
         </index>
+        <index referenceId="MAGEOS_ABANDONED_CART_ISSUE_QUOTE_ID_STEP_REASON" indexType="btree">
+            <column name="quote_id"/>
+            <column name="step"/>
+            <column name="reason"/>
+        </index>
     </table>
 </schema>

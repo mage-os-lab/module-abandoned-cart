@@ -32,9 +32,7 @@ class PurgeHistory
     }
 
     /**
-     * Delete the rows older than the retention; 0 days keeps everything
-     *
-     * Shortcut: one DELETE per table on an indexed date, daily; delete in batches if a shop sends millions a day.
+     * Delete the rows older than the retention, one DELETE per table on an indexed date; 0 days keeps everything
      *
      * @return int rows deleted
      */

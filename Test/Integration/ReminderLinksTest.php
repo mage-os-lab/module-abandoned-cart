@@ -88,6 +88,35 @@ class ReminderLinksTest extends AbstractController
     }
 
     /**
+     * An expired cart link restores nothing.
+     */
+    public function testRestoreRefusesAnExpiredLink(): void
+    {
+        $this->logReminder();
+        $token = $this->_objectManager->get(ReminderLink::class)
+            ->restoreToken($this->cartId(), self::SECRET, time() - 1);
+        $this->post($this->link('restore', $token));
+
+        $this->assertRedirect($this->stringContains('checkout/cart'));
+        $this->assertSame('1', (string) $this->quoteValue($this->cartId(), 'is_active'));
+        $this->assertNull($this->loggedRows($this->cartId())[0]['clicked_at']);
+    }
+
+    /**
+     * The stop link keeps working once the cart is deleted, as Magento does with old carts.
+     */
+    public function testUnsubscribeWorksAfterTheCartIsDeleted(): void
+    {
+        $this->logReminder(hash('sha256', 'reminded@example.com'));
+        $path = $this->link('unsubscribe');
+        $resource = $this->_objectManager->get(ResourceConnection::class);
+        $resource->getConnection()->delete($resource->getTableName('quote'), ['entity_id = ?' => $this->cartId()]);
+        $this->post($path);
+
+        $this->assertSame([hash('sha256', 'reminded@example.com')], $this->optedOut());
+    }
+
+    /**
      * Opening the stop link only shows the confirmation form: a mail scanner following it unsubscribes nobody.
      */
     public function testUnsubscribeGetOnlyAsksForConfirmation(): void
@@ -213,7 +242,10 @@ class ReminderLinksTest extends AbstractController
         $quoteRepository = $this->_objectManager->get(CartRepositoryInterface::class);
         $quote = $quoteRepository->get($this->cartId());
         $quoteRepository->save($quote->setData('abandoned_reminder_token', self::SECRET));
-        $token ??= $this->_objectManager->get(ReminderLink::class)->token($this->cartId(), self::SECRET);
+        $reminderLink = $this->_objectManager->get(ReminderLink::class);
+        $token ??= $action === 'restore'
+            ? $reminderLink->restoreToken($this->cartId(), self::SECRET, time() + 3600)
+            : $reminderLink->unsubscribeToken($this->cartId());
         $this->getRequest()->setParams(['id' => $this->cartId(), 'token' => $token]);
         return 'abandonedcart/reminder/' . $action;
     }

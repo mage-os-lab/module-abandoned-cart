@@ -69,24 +69,14 @@ class Unsubscribe implements HttpGetActionInterface, HttpPostActionInterface, Cs
     }
 
     /**
-     * Hash of the address the cart's last reminder went to, or of the cart's e-mail for one reminded before 1.3.0
+     * Hash of the address the reminder of the link went to, null for an invalid link
      *
      * @return string|null
      */
     private function emailHash(): ?string
     {
-        $quote = $this->reminderLink->getQuote($this->request);
-        if (!$quote) {
-            return null;
-        }
-        $hash = $this->reminderLink->lastEmailHash((int) $quote->getId());
-        if ($hash !== null) {
-            return $hash;
-        }
-        $email = (string) ($quote->getCustomerEmail()
-            ?: $quote->getShippingAddress()->getEmail()
-            ?: $quote->getBillingAddress()->getEmail());
-        return $email !== '' ? $this->reminderLink->emailHash($email) : null;
+        $quoteId = $this->reminderLink->getUnsubscribeQuoteId($this->request);
+        return $quoteId === null ? null : $this->reminderLink->remindedEmailHash($quoteId);
     }
 
     /**

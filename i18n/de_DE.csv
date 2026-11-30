@@ -55,7 +55,7 @@ Choose a reminder and a store view.,Wählen Sie eine Erinnerung und eine Store-V
 No coupon,Kein Gutschein
 %1 (inactive),%1 (inaktiv)
 Coupon,Gutschein
-"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer.","Warenkorb-Preisregel, die für jede gesendete Erinnerung einen neuen Gutscheincode erzeugt, der in der E-Mail angezeigt wird. Nur Regeln mit „Automatische Generierung verwenden“ werden aufgeführt; der Code folgt ihren Bedingungen und ihren Verwendungen pro Gutschein und pro Kunde."
+"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified.","Warenkorb-Preisregel, die für jede gesendete Erinnerung einen neuen Gutscheincode erzeugt, der in der E-Mail angezeigt wird. Nur Regeln mit „Automatische Generierung verwenden“ werden aufgeführt; der Code folgt ihren Bedingungen und ihren Verwendungen pro Gutschein und pro Kunde. Gäste erhalten keinen Gutschein, wenn Empfänger auf „Alle Kunden und Gäste“ steht, da ihre Adresse nicht bestätigt ist."
 Report and History,Bericht und Verlauf
 Attribution Window (days),Zuordnungszeitraum (Tage)
 An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.,"Eine Bestellung aus einem erinnerten Warenkorb gilt als durch die letzte Erinnerung zurückgewonnen, wenn sie innerhalb dieser Anzahl von Tagen danach aufgegeben wird. 0: unabhängig von der Dauer."
@@ -85,3 +85,4 @@ Order #%1,Bestellung Nr. %1
 Newer,Neuere
 Older,Ältere
 Your cart is saved. Click below to get it back.,Ihr Warenkorb ist gespeichert. Klicken Sie unten, um ihn wiederherzustellen.
+Sign in to see your cart.,Melden Sie sich an, um Ihren Warenkorb zu sehen.

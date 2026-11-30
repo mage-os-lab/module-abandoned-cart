@@ -15,6 +15,7 @@ use Magento\Framework\App\Request\InvalidRequestException;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Controller\Result\RedirectFactory;
 use Magento\Framework\Message\ManagerInterface;
+use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Result\PageFactory;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
@@ -26,7 +27,8 @@ use Magento\Store\Model\ScopeInterface;
  *
  * The reminded cart itself never goes into the session: whoever holds it (the link may have been forwarded) would
  * share the visitor's checkout data. It is closed instead, its reminders credited to the visitor's cart. A customer's
- * cart is not touched: the customer finds it on the cart page once signed in. A signed-in visitor keeps their own cart.
+ * cart is not touched: a visitor who is not signed in is sent to the sign-in page, then to the cart page where the
+ * customer's cart is. A signed-in visitor keeps their own cart.
  *
  * GET only shows a button, so a mail scanner that opens links neither takes the cart nor records a click; its POST
  * restores the cart. The POST carries no usable form key: the token of the link is what authorizes it.
@@ -43,6 +45,7 @@ class Restore implements HttpGetActionInterface, HttpPostActionInterface, CsrfAw
      * @param RedirectFactory $redirectFactory
      * @param ScopeConfigInterface $config
      * @param PageFactory $pageFactory
+     * @param UrlInterface $url
      */
     public function __construct(
         private readonly Http $request,
@@ -53,7 +56,8 @@ class Restore implements HttpGetActionInterface, HttpPostActionInterface, CsrfAw
         private readonly ManagerInterface $messages,
         private readonly RedirectFactory $redirectFactory,
         private readonly ScopeConfigInterface $config,
-        private readonly PageFactory $pageFactory
+        private readonly PageFactory $pageFactory,
+        private readonly UrlInterface $url
     ) {
     }
 
@@ -74,6 +78,11 @@ class Restore implements HttpGetActionInterface, HttpPostActionInterface, CsrfAw
         }
         $this->reminderLink->recordClick((int) $quote->getId());
         $utm = $this->utm($quote);
+        if ($quote->getCustomerId() && !$this->customerSession->isLoggedIn()) {
+            $this->customerSession->setBeforeAuthUrl($this->url->getUrl('checkout/cart', ['_query' => $utm]));
+            $this->messages->addNoticeMessage(__('Sign in to see your cart.'));
+            return $this->redirectFactory->create()->setPath('customer/account/login');
+        }
         if (!$quote->getCustomerId() && !$this->customerSession->isLoggedIn()
             && (int) $this->checkoutSession->getQuoteId() !== (int) $quote->getId()
         ) {
