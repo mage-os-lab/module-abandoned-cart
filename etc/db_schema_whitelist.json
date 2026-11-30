@@ -53,7 +53,8 @@
             "created_at": true
         },
         "index": {
-            "MAGEOS_ABANDONED_CART_ISSUE_CREATED_AT": true
+            "MAGEOS_ABANDONED_CART_ISSUE_CREATED_AT": true,
+            "MAGEOS_ABANDONED_CART_ISSUE_QUOTE_ID_STEP_REASON": true
         },
         "constraint": {
             "PRIMARY": true

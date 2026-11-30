@@ -55,7 +55,7 @@ Choose a reminder and a store view.,Scegli un promemoria e una vista negozio.
 No coupon,Nessun coupon
 %1 (inactive),%1 (inattiva)
 Coupon,Coupon
-"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer.","Regola prezzo carrello che genera un nuovo codice coupon per ogni promemoria inviato, mostrato nell'e-mail. Sono elencate solo le regole con «Usa generazione automatica»; il codice segue le loro condizioni e i loro utilizzi per coupon e per cliente."
+"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified.","Regola prezzo carrello che genera un nuovo codice coupon per ogni promemoria inviato, mostrato nell'e-mail. Sono elencate solo le regole con «Usa generazione automatica»; il codice segue le loro condizioni e i loro utilizzi per coupon e per cliente. Gli ospiti non ricevono alcun coupon quando Destinatari è «Tutti i clienti e gli ospiti», poiché il loro indirizzo non è verificato."
 Report and History,Report e cronologia
 Attribution Window (days),Finestra di attribuzione (giorni)
 An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.,Un ordine effettuato da un carrello sollecitato conta come recuperato dal suo ultimo promemoria se effettuato entro questo numero di giorni da esso. 0: qualunque sia il ritardo.
@@ -85,3 +85,4 @@ Order #%1,Ordine n. %1
 Newer,Più recenti
 Older,Meno recenti
 Your cart is saved. Click below to get it back.,Il tuo carrello è salvato. Fai clic qui sotto per recuperarlo.
+Sign in to see your cart.,Accedi per vedere il tuo carrello.

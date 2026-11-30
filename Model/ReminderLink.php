@@ -5,6 +5,7 @@ namespace MageOS\AbandonedCart\Model;
 
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\DB\Sql\Expression;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -13,11 +14,15 @@ use Magento\Quote\Model\Quote;
 /**
  * Resolves the cart of a reminder link from its id and token, and records what follows the last reminder.
  *
- * The cart stores a random secret; the link carries an HMAC of it under the deployment key, so the secret showing
- * up in the storefront (checkoutConfig.quoteData) is no link.
+ * The cart stores a random secret; the cart link carries an HMAC of it and of its expiry under the deployment key,
+ * so the secret showing up in the storefront (checkoutConfig.quoteData) is no link. The stop link is signed on the
+ * cart id alone: it must keep working after the cart link expires and after the cart is deleted.
  */
 class ReminderLink
 {
+    /** Days a cart link works after its reminder is sent. */
+    public const CART_LINK_DAYS = 7;
+
     /**
      * @param CartRepositoryInterface $quoteRepository
      * @param ResourceConnection $resource
@@ -31,15 +36,27 @@ class ReminderLink
     }
 
     /**
-     * Token of the links of a cart with the given secret
+     * Token of the cart link of a cart with the given secret, valid until the $expires timestamp
      *
      * @param int $quoteId
      * @param string $secret
+     * @param int $expires
      * @return string
      */
-    public function token(int $quoteId, string $secret): string
+    public function restoreToken(int $quoteId, string $secret, int $expires): string
     {
-        return $this->encryptor->hash($quoteId . ':' . $secret);
+        return $expires . '.' . $this->encryptor->hash("restore:$quoteId:$secret:$expires");
+    }
+
+    /**
+     * Token of the stop link of a cart, which does not expire and still works once the cart is deleted
+     *
+     * @param int $quoteId
+     * @return string
+     */
+    public function unsubscribeToken(int $quoteId): string
+    {
+        return $this->encryptor->hash("unsubscribe:$quoteId");
     }
 
     /**
@@ -50,7 +67,6 @@ class ReminderLink
      */
     public function utm(int $step): array
     {
-        // shortcut: fixed values; make them settings if merchants need their own campaign names.
         return ['utm_source' => 'abandoned_cart', 'utm_medium' => 'email', 'utm_campaign' => 'reminder_' . $step];
     }
 
@@ -80,25 +96,70 @@ class ReminderLink
     }
 
     /**
-     * Cart of the link, or null when the id is unknown or the token does not match
+     * Cart of the cart link, or null when the id is unknown or the token does not match or has expired
      *
      * @param RequestInterface $request
      * @return Quote|null
      */
     public function getQuote(RequestInterface $request): ?Quote
     {
-        $token = $request->getParam('token');
-        if (!is_string($token) || $token === '') {
+        $token = $this->tokenParam($request);
+        if ($token === null) {
             return null;
         }
-        try {
-            /** @var Quote $quote */
-            $quote = $this->quoteRepository->get((int) $request->getParam('id'));
-        } catch (NoSuchEntityException) {
+        $quote = $this->loadQuote((int) $request->getParam('id'));
+        $secret = (string) $quote?->getData('abandoned_reminder_token');
+        if ($quote === null || $secret === '') {
             return null;
         }
-        $secret = (string) $quote->getData('abandoned_reminder_token');
-        return $secret !== '' && hash_equals($this->token((int) $quote->getId(), $secret), $token) ? $quote : null;
+        $quoteId = (int) $quote->getId();
+        if (!str_contains($token, '.')) {
+            return hash_equals($this->legacyToken($quoteId, $secret), $token)
+                && $this->remindedWithin($quoteId, self::CART_LINK_DAYS) ? $quote : null;
+        }
+        $expires = (int) strtok($token, '.');
+        return $expires > time() && hash_equals($this->restoreToken($quoteId, $secret, $expires), $token)
+            ? $quote
+            : null;
+    }
+
+    /**
+     * Cart id of the stop link, or null when the token does not match
+     *
+     * @param RequestInterface $request
+     * @return int|null
+     */
+    public function getUnsubscribeQuoteId(RequestInterface $request): ?int
+    {
+        $token = $this->tokenParam($request);
+        $quoteId = (int) $request->getParam('id');
+        if ($token === null) {
+            return null;
+        }
+        if (hash_equals($this->unsubscribeToken($quoteId), $token)) {
+            return $quoteId;
+        }
+        $secret = (string) $this->loadQuote($quoteId)?->getData('abandoned_reminder_token');
+        return $secret !== '' && hash_equals($this->legacyToken($quoteId, $secret), $token) ? $quoteId : null;
+    }
+
+    /**
+     * Hash of the address the cart's last reminder went to, or of the cart's e-mail for one reminded before 1.3.0
+     *
+     * @param int $quoteId
+     * @return string|null
+     */
+    public function remindedEmailHash(int $quoteId): ?string
+    {
+        $hash = $this->lastEmailHash($quoteId);
+        $quote = $hash === null ? $this->loadQuote($quoteId) : null;
+        if ($quote === null) {
+            return $hash;
+        }
+        $email = (string) ($quote->getCustomerEmail()
+            ?: $quote->getShippingAddress()->getEmail()
+            ?: $quote->getBillingAddress()->getEmail());
+        return $email !== '' ? $this->emailHash($email) : null;
     }
 
     /**
@@ -192,6 +253,66 @@ class ReminderLink
             $this->resource->getTableName('mageos_abandoned_cart_reminder'),
             ['quote_id' => $toQuoteId],
             ['quote_id = ?' => $fromQuoteId]
+        );
+    }
+
+    /**
+     * Token of both links of the reminders sent before cart links expired, which has no expiry
+     *
+     * @param int $quoteId
+     * @param string $secret
+     * @return string
+     */
+    private function legacyToken(int $quoteId, string $secret): string
+    {
+        return $this->encryptor->hash($quoteId . ':' . $secret);
+    }
+
+    /**
+     * Token parameter of the link, null when missing or not a string
+     *
+     * @param RequestInterface $request
+     * @return string|null
+     */
+    private function tokenParam(RequestInterface $request): ?string
+    {
+        $token = $request->getParam('token');
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /**
+     * Cart by id, null when it does not exist (any more)
+     *
+     * @param int $quoteId
+     * @return Quote|null
+     */
+    private function loadQuote(int $quoteId): ?Quote
+    {
+        try {
+            /** @var Quote $quote */
+            $quote = $this->quoteRepository->get($quoteId);
+            return $quote;
+        } catch (NoSuchEntityException) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether the cart got a reminder within the last $days days
+     *
+     * @param int $quoteId
+     * @param int $days
+     * @return bool
+     */
+    private function remindedWithin(int $quoteId, int $days): bool
+    {
+        $connection = $this->resource->getConnection();
+        return (bool) $connection->fetchOne(
+            $connection->select()
+                ->from($this->resource->getTableName('mageos_abandoned_cart_reminder'), [new Expression('1')])
+                ->where('quote_id = ?', $quoteId)
+                ->where('sent_at > ?', gmdate('Y-m-d H:i:s', time() - $days * 86400))
+                ->limit(1)
         );
     }
 

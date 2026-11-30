@@ -121,7 +121,7 @@ class ReminderCoupon
     /**
      * Whether the rule generates codes that a cart of this website and customer group can use on $today
      *
-     * Shortcut: $today is the UTC date while the rule's dates are the store's; a code may be withheld or given
+     * $today is the UTC date while the rule's dates are the store's; a code may be withheld or given
      * on the day the rule starts or ends. The checkout applies the rule's own checks anyway.
      *
      * @param RuleInterface $rule

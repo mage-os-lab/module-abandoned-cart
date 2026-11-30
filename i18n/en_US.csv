@@ -55,7 +55,7 @@ Choose a reminder and a store view.,Choose a reminder and a store view.
 No coupon,No coupon
 %1 (inactive),%1 (inactive)
 Coupon,Coupon
-"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer.","Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer."
+"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified.","Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified."
 Report and History,Report and History
 Attribution Window (days),Attribution Window (days)
 An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.,An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.
@@ -85,3 +85,4 @@ Order #%1,Order #%1
 Newer,Newer
 Older,Older
 Your cart is saved. Click below to get it back.,Your cart is saved. Click below to get it back.
+Sign in to see your cart.,Sign in to see your cart.

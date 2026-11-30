@@ -4,15 +4,21 @@ All notable changes to this module are documented here. The format follows [Keep
 
 ## [Unreleased]
 
-Upgrade: the update adds an index to the `quote` table. It is built online by InnoDB, but takes a while on a large table: run `setup:upgrade` outside peak hours.
+Upgrade: the update adds an index to the `quote` table and one to `mageos_abandoned_cart_issue`. They are built online by InnoDB, but take a while on a large table: run `setup:upgrade` outside peak hours.
 
 ### Changed
 
 - The cart link of a reminder now opens a page with a *Return to my cart* button instead of restoring the cart straight away. Mail scanners and link previews that open the link no longer take the guest's cart, close it, or count as a followed link.
+- The cart link of a reminder now expires 7 days after the reminder is sent; a later click shows *This cart is no longer available*. Links of reminders sent before the update keep working while the cart's last reminder is less than 7 days old, then expire the same way. The *Stop cart reminders* link and the one-click unsubscribe never expire, and now keep working after Magento deletes the cart (as long as the reminder is in the history); links sent before the update keep working too.
+- With *Recipients* set to *All customers and guests*, reminders to guests no longer carry a coupon: their address was never verified, so anyone could collect a code per alias of their own address. Customers keep their coupon, and so do guests with *Newsletter subscribers only*.
+- A customer's cart link opened where nobody is signed in now leads to the sign-in page, *Sign in to see your cart.*, then back to the cart; it opened an empty cart page.
+- The reminder cron now sends more than 200 reminders per reminder and website in one run: it takes batch after batch for up to 10 minutes, and switches store view once per batch and store view instead of once per cart.
 
 ### Fixed
 
 - The reminder cron no longer reads most of the `quote` table on every run: a new index serves the search for due carts.
+- The history of *Reports > Marketing > Abandoned Cart Reminders* no longer slows down as the history grows: a new index serves its lookup of reminders sent without their coupon.
+- *Send a Test E-mail* shows the product photos, as the real reminders do, instead of placeholders.
 
 ## [1.5.0] - 2026-11-28
 

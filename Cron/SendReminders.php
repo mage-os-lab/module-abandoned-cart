@@ -44,6 +44,11 @@ class SendReminders
     /** Carts left longer than this are never reminded, so enabling the module does not mail years-old carts. */
     private const MAX_AGE_HOURS = 720;
 
+    private const BATCH_SIZE = 200;
+
+    /** Seconds after which a run takes no further batch, well within the 15 minutes between two runs. */
+    private const RUN_SECONDS = 600;
+
     private const MAX_PER_ADDRESS = 3;
     private const ADDRESS_WINDOW_HOURS = 168;
 
@@ -91,10 +96,12 @@ class SendReminders
      * Send the reminders that are due, with the settings of each website
      *
      * A cart gets at most one reminder per run, and reminder n+1 waits the gap between the two delays after
-     * reminder n, so a cart found late (cron down) still gets its reminders spaced out.
+     * reminder n, so a cart found late (cron down) still gets its reminders spaced out. Each reminder of each website
+     * gets at least one batch per run, and more while the run is within RUN_SECONDS.
      */
     public function execute(): void
     {
+        $deadline = time() + self::RUN_SECONDS;
         foreach ($this->storeManager->getWebsites() as $website) {
             $websiteId = (int) $website->getId();
             if (!$this->websiteValue('general/enabled', $websiteId)) {
@@ -112,7 +119,38 @@ class SendReminders
                 if ($delay <= $previousDelay) {
                     continue;
                 }
-                foreach ($this->dueQuotes($websiteId, $storeIds, $sent, $delay, $delay - $previousDelay) as $quote) {
+                $after = null;
+                do {
+                    /** @var Quote[] $quotes */
+                    $quotes = $this->dueQuotes($websiteId, $storeIds, $sent, $delay, $delay - $previousDelay, $after)
+                        ->getItems();
+                    $this->remindBatch($quotes, $step, $sent);
+                    $last = end($quotes);
+                    $after = $last ? [(string) $last->getData('updated_at'), (int) $last->getId()] : null;
+                } while (count($quotes) === self::BATCH_SIZE && time() < $deadline);
+                $previousDelay = $delay;
+                $sent++;
+            }
+        }
+    }
+
+    /**
+     * Send reminder $step to the carts, under the emulation of each store view in turn
+     *
+     * @param Quote[] $quotes
+     * @param int $step
+     * @param int $sent
+     */
+    private function remindBatch(array $quotes, int $step, int $sent): void
+    {
+        $byStore = [];
+        foreach ($quotes as $quote) {
+            $byStore[(int) $quote->getStoreId()][] = $quote;
+        }
+        foreach ($byStore as $storeId => $storeQuotes) {
+            $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
+            try {
+                foreach ($storeQuotes as $quote) {
                     // A cart that cannot even be recorded (database error) is skipped: the others are still served.
                     try {
                         $this->remind($quote, $step, $sent);
@@ -123,8 +161,8 @@ class SendReminders
                         );
                     }
                 }
-                $previousDelay = $delay;
-                $sent++;
+            } finally {
+                $this->emulation->stopEnvironmentEmulation();
             }
         }
     }
@@ -135,6 +173,7 @@ class SendReminders
      * A cart with nothing left to buy (products disabled or out of stock), or whose address already got its weekly
      * reminders, gets the step recorded without an e-mail, so it does not come back at every run and hold a place
      * in the batch. A cart whose e-mail fails keeps its step and comes back after the delays of RETRY_HOURS.
+     * Runs under the emulation of the cart's store, for its stock, image sizes and media URL.
      *
      * @param Quote $quote
      * @param int $step
@@ -152,16 +191,20 @@ class SendReminders
             '_scope' => $storeId,
             '_secure' => true,
             '_nosid' => true,
-            '_query' => ['id' => $quoteId, 'token' => $this->reminderLink->token($quoteId, $secret)],
+            '_query' => ['id' => $quoteId, 'token' => $this->reminderLink->unsubscribeToken($quoteId)],
         ];
         $cartLink = $link;
+        $cartLink['_query']['token'] = $this->reminderLink->restoreToken(
+            $quoteId,
+            $secret,
+            time() + ReminderLink::CART_LINK_DAYS * 86400
+        );
         if ($this->websiteValue('general/utm', $websiteId)) {
             $cartLink['_query'] += $this->reminderLink->utm($step);
         }
         $issues = [];
         $couponCode = null;
         $failed = false;
-        $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
         try {
             $items = $this->items($quote);
             if (!$items) {
@@ -169,7 +212,7 @@ class SendReminders
             } elseif ($this->sentToAddress($emailHash) >= self::MAX_PER_ADDRESS) {
                 $issues[] = self::ISSUE_ADDRESS_LIMIT;
             } else {
-                $ruleId = $this->coupon->ruleId($step, $websiteId);
+                $ruleId = $this->couponRuleId($quote, $step, $websiteId);
                 $couponCode = $ruleId ? $this->coupon->generate($ruleId, $quote, $websiteId) : null;
                 if ($ruleId && $couponCode === null) {
                     $issues[] = self::ISSUE_NO_COUPON;
@@ -189,8 +232,6 @@ class SendReminders
             if ($couponCode !== null) {
                 $this->coupon->cancel($couponCode);
             }
-        } finally {
-            $this->emulation->stopEnvironmentEmulation();
         }
         $retry = $failed ? $this->retry((int) $quote->getData('abandoned_reminder_failures')) : [];
         if ($failed) {
@@ -222,6 +263,24 @@ class SendReminders
                 $row + ['reason' => $reason]
             );
         }
+    }
+
+    /**
+     * Coupon rule of reminder $step for the cart, 0 for a guest when every cart is reminded
+     *
+     * A guest's address is then not verified: a coupon would go to whoever typed it, once per alias of their own.
+     *
+     * @param Quote $quote
+     * @param int $step
+     * @param int $websiteId
+     * @return int
+     */
+    public function couponRuleId(Quote $quote, int $step, int $websiteId): int
+    {
+        if (!$quote->getCustomerId() && $this->websiteValue('general/recipients', $websiteId) === Recipients::ALL) {
+            return 0;
+        }
+        return $this->coupon->ruleId($step, $websiteId);
     }
 
     /**
@@ -265,17 +324,25 @@ class SendReminders
      * Active carts of the website unchanged for $delay hours that got $sent reminders, the last one $gap hours ago
      *
      * The recipient is the e-mail of the cart (customers, and guests of checkouts that save it there as soon as it is
-     * typed) or else the one of the cart address changed last. Oldest carts first, so a backlog is served in order.
+     * typed) or else the one of the cart address changed last. Oldest carts first, so a backlog is served in order,
+     * from after the cart $after (updated_at, id) where the previous batch ended.
      *
      * @param int $websiteId
      * @param int[] $storeIds
      * @param int $sent
      * @param int $delay
      * @param int $gap
+     * @param array<int,int|string>|null $after
      * @return Collection
      */
-    private function dueQuotes(int $websiteId, array $storeIds, int $sent, int $delay, int $gap): Collection
-    {
+    private function dueQuotes(
+        int $websiteId,
+        array $storeIds,
+        int $sent,
+        int $delay,
+        int $gap,
+        ?array $after = null
+    ): Collection {
         $quotes = $this->quoteCollection->create();
         $connection = $quotes->getConnection();
         $email = new Expression(sprintf(
@@ -299,7 +366,14 @@ class SendReminders
             )
             ->setOrder('updated_at', Collection::SORT_ORDER_ASC)
             ->setOrder('entity_id', Collection::SORT_ORDER_ASC)
-            ->setPageSize(200);
+            ->setPageSize(self::BATCH_SIZE);
+        if ($after !== null) {
+            $quotes->getSelect()->where(
+                $connection->quoteInto('main_table.updated_at > ?', $after[0])
+                . ' OR (' . $connection->quoteInto('main_table.updated_at = ?', $after[0])
+                . $connection->quoteInto(' AND main_table.entity_id > ?', $after[1]) . ')'
+            );
+        }
         if ($sent > 0) {
             $quotes->addFieldToFilter('abandoned_reminder_sent_at', ['lt' => $this->hoursAgo($gap)]);
         }
@@ -359,8 +433,6 @@ class SendReminders
 
     /**
      * Items still for sale, as lines of the e-mail
-     *
-     * Runs under the emulation of the cart's store, for its stock, image sizes and media URL.
      *
      * @param Quote $quote
      * @return array<int, array{name: string, qty: float, price: string, image_url: string, amount: float}>
