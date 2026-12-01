@@ -20,19 +20,19 @@ Limitations: three reminders at most; cart links expire after 7 days; one coupon
 
 ## Compatibility
 
-Mage-OS 3.6 and 4.x, and Magento Open Source 2.4.9: all share the Magento 2.4.9 base (`magento/framework` ^103.0.9). PHP 8.3 to 8.5. CI runs the check-extension workflow on the currently supported Mage-OS versions (today Mage-OS 3.6.0 with PHP 8.4; Mage-OS 4.0 joins once the check-extension actions know it); developed on Mage-OS 4.0.0 with PHP 8.5.
+Mage-OS 4.0, PHP 8.4 and 8.5. CI runs the check-extension workflow on the currently supported Mage-OS versions (today Mage-OS 4.0.0 with PHP 8.5); developed on Mage-OS 4.0.0 with PHP 8.5, unit tests and static analysis also run on PHP 8.4.
 
 The module adds nothing to any checkout: it reads the guest's e-mail where the checkout saved it, on the cart (`quote.customer_email`) or else on the cart address changed last (`quote_address.email`).
 
 - **Luma** (theme and checkout): supported. The checkout saves the guest e-mail with the shipping address, when the guest leaves the shipping step. Covered by the integration tests run in CI; the 1.4 changes were not run in a browser.
-- **Hyvä Theme**: supported. The two storefront pages, the confirmation of the cart link and of the stop link, are plain forms styled for both Hyvä and Luma; the module registers itself for Hyvä's Tailwind build. The cart link page was written after the stop link page, not run in a browser.
+- **Hyvä Theme**: supported. The two storefront pages, the confirmation of the cart link and of the stop link, are plain forms styled for both Hyvä and Luma; the module registers itself for Hyvä's Tailwind build. Both pages were run on the Hyvä default theme (Mage-OS 4.0.0).
 - **Hyvä Checkout**: not verified, neither run nor read (no licensed install). Guests are reminded if it saves their e-mail in one of the two places above: check it on yours with the query under [Troubleshooting](#troubleshooting).
 - **Loki Checkout**: read from its source (2.8.2), not run. Its e-mail field saves the address on the cart (`quote.customer_email`) as soon as it is filled in, so guests are reminded without going past any step. To check: as a guest, type an e-mail in the checkout, leave, and look for the cart with the query under [Troubleshooting](#troubleshooting).
 - **Elasticsuite**: nothing to integrate; the module touches neither search nor product lists.
 
 The 1.5 features (coupon, history, attribution window, purge) live in the cron, the order observer and the admin: no storefront or checkout change. The coupon is a standard cart price rule code, entered wherever each checkout takes a coupon. They were checked by PHPStan, PHPCS and unit tests only; not run on a shop.
 
-The next version's changes (expiring cart links, no guest coupon with *All customers and guests*, sign-in for a customer's link, batches of the cron, test e-mail photos) live in the cron, the links' controllers and the admin. The customer's link sends to the core sign-in page (`customer/account/login`), the same on Luma and Hyvä. Checked by PHPStan, PHPCS and unit tests; integration tests written for CI; not run on a shop.
+The next version's changes (expiring cart links, no guest coupon with *All customers and guests*, sign-in for a customer's link, batches of the cron, test e-mail photos) live in the cron, the links' controllers and the admin. The customer's link sends to the core sign-in page (`customer/account/login`), the same on Luma and Hyvä. Checked by PHPStan, PHPCS, unit tests and CI integration tests, and run on a shop (Mage-OS 4.0.0, Hyvä, e-mails read in a mail catcher); not run on Luma.
 
 ## Installation
 

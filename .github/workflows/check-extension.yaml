@@ -15,7 +15,7 @@ jobs:
       matrix: ${{ steps.supported.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: graycoreio/github-actions-magento2/supported-version@4de1565d1732187111b6d2eeb23c0ee3a9fc23b7 # v8.12.0
+      - uses: graycoreio/github-actions-magento2/supported-version@13aa73f0fe99ee77cfed9d791c8149d3bbc7fc1d # v9.1.0
         id: supported
         with:
           project: mage-os
@@ -23,7 +23,7 @@ jobs:
 
   check-extension:
     needs: compute-matrix
-    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@4de1565d1732187111b6d2eeb23c0ee3a9fc23b7 # v8.12.0
+    uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@13aa73f0fe99ee77cfed9d791c8149d3bbc7fc1d # v9.1.0
     with:
       matrix: ${{ needs.compute-matrix.outputs.matrix }}
       magento_repository: https://repo.mage-os.org/
