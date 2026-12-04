@@ -20,7 +20,7 @@ Limitations: three reminders at most; cart links expire after 7 days; one coupon
 
 ## Compatibility
 
-Mage-OS 4.0, PHP 8.4 and 8.5. CI runs the check-extension workflow on the currently supported Mage-OS versions (today Mage-OS 4.0.0 with PHP 8.5); developed on Mage-OS 4.0.0 with PHP 8.5, unit tests and static analysis also run on PHP 8.4.
+Mage-OS 4.0, PHP 8.3 to 8.5. CI runs the check-extension workflow on the currently supported Mage-OS versions (today Mage-OS 4.0.0 with PHP 8.5); developed on Mage-OS 4.0.0 with PHP 8.5, unit tests and static analysis also run on PHP 8.3 and 8.4. Mage-OS 3.6 and Magento Open Source 2.4.9 share the same Magento 2.4.9 base (`magento/framework` ^103.0.9): the module still installs on them, but is no longer tested there.
 
 The module adds nothing to any checkout: it reads the guest's e-mail where the checkout saved it, on the cart (`quote.customer_email`) or else on the cart address changed last (`quote_address.email`).
 

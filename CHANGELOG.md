@@ -22,7 +22,7 @@ Upgrade: the update adds an index to the `quote` table and one to `mageos_abando
 
 ### Compatibility
 
-- Mage-OS 4.0 with PHP 8.4 or 8.5 is now the supported base: Composer no longer installs the module on PHP 8.3, and CI runs on Mage-OS 4.0.0 instead of 3.6.0. Development tools: PHPUnit 13.4, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.1.0.
+- CI runs on Mage-OS 4.0.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.1.0.
 
 ## [1.5.0] - 2026-11-28
 
