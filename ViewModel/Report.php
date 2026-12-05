@@ -21,8 +21,7 @@ use Magento\Store\Model\StoreManagerInterface;
  * Figures of the reminder report, per reminder, over the period picked in the page, history of the reminders, and
  * choices of its test e-mail.
  *
- * shortcut: revenue of websites with another base currency is summed as if in the default one; split the report
- * per website if a store needs it.
+ * Revenue of websites with another base currency is summed as if in the default one.
  */
 class Report implements ArgumentInterface
 {

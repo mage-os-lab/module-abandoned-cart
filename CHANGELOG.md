@@ -4,15 +4,26 @@ All notable changes to this module are documented here. The format follows [Keep
 
 ## [Unreleased]
 
-Upgrade: the update adds an index to the `quote` table. It is built online by InnoDB, but takes a while on a large table: run `setup:upgrade` outside peak hours.
+Upgrade: the update adds an index to the `quote` table and one to `mageos_abandoned_cart_issue`. They are built online by InnoDB, but take a while on a large table: run `setup:upgrade` outside peak hours.
 
 ### Changed
 
 - The cart link of a reminder now opens a page with a *Return to my cart* button instead of restoring the cart straight away. Mail scanners and link previews that open the link no longer take the guest's cart, close it, or count as a followed link.
+- The cart link of a reminder now expires 7 days after the reminder is sent; a later click shows *This cart is no longer available*. Links of reminders sent before the update keep working while the cart's last reminder is less than 7 days old, then expire the same way. The *Stop cart reminders* link and the one-click unsubscribe never expire. They now carry the address the reminder was sent to, signed with the deployment key: they opt out that address even after the cart's reminders are credited to a restored cart, and after Magento deletes the cart and the history is purged. Stop links sent before the update keep working while the cart's history is there: they opt out the address its last reminder went to, never the cart's current address, and are refused once a restore has moved that history or the cart is deleted.
+- With *Recipients* set to *All customers and guests*, reminders to guests no longer carry a coupon: their address was never verified, so anyone could collect a code per alias of their own address. Customers keep their coupon, and so do guests with *Newsletter subscribers only*.
+- A customer's cart link opened where nobody is signed in now leads to the sign-in page, *Sign in to see your cart.*, then back to the cart; it opened an empty cart page.
+- The reminder cron now sends more than 200 reminders per reminder and website in one run: it takes batch after batch for up to 10 minutes.
 
 ### Fixed
 
 - The reminder cron no longer reads most of the `quote` table on every run: a new index serves the search for due carts.
+- The history of *Reports > Marketing > Abandoned Cart Reminders* no longer slows down as the history grows: a new index serves its lookup of reminders sent without their coupon.
+- *Send a Test E-mail* shows the product photos, as the real reminders do, instead of placeholders.
+
+### Compatibility
+
+- `MageOS\AbandonedCart\Model\ReminderLink::token()` is replaced by `restoreToken()` (cart link, with its expiry) and `unsubscribeToken()` (stop link, signed on the address hash): code that built reminder links with `token()` must move to them.
+- CI runs on Mage-OS 4.0.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.1.0.
 
 ## [1.5.0] - 2026-11-28
 

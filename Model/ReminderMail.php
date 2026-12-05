@@ -116,10 +116,7 @@ class ReminderMail
      * Send reminder $step of the store view to $to, with a few products of the store as the cart
      *
      * Its links open the cart page: there is no cart to restore and nothing to stop. A reminder with a coupon shows
-     * SAMPLE_COUPON, which no rule accepts.
-     *
-     * shortcut: the sample lists simple products at their catalog price, without price rules or tax; take the
-     * products of a real cart if the test must match a reminder to the cent.
+     * SAMPLE_COUPON, which no rule accepts. The products are at their catalog price, without price rules or tax.
      *
      * @param int $storeId
      * @param int $step
@@ -132,7 +129,7 @@ class ReminderMail
         try {
             $products = $this->products->create()
                 ->addStoreFilter($storeId)
-                ->addAttributeToSelect(['name', 'price', 'thumbnail'])
+                ->addAttributeToSelect(['name', 'price', 'thumbnail', 'small_image', 'image'])
                 ->addAttributeToFilter('type_id', ['eq' => Type::TYPE_SIMPLE])
                 ->addAttributeToFilter('status', ['eq' => Status::STATUS_ENABLED])
                 ->addAttributeToFilter('visibility', ['in' => $this->visibility->getVisibleInSiteIds()])

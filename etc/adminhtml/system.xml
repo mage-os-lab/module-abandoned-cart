@@ -51,7 +51,7 @@
                        showInWebsite="1" showInStore="0">
                     <label>Coupon</label>
                     <source_model>MageOS\AbandonedCart\Model\Source\CouponRule</source_model>
-                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer.</comment>
+                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is &quot;All customers and guests&quot;, as their address is not verified.</comment>
                 </field>
             </group>
             <group id="reminder2" translate="label" sortOrder="30" showInDefault="1" showInWebsite="1"
@@ -72,7 +72,7 @@
                        showInWebsite="1" showInStore="0">
                     <label>Coupon</label>
                     <source_model>MageOS\AbandonedCart\Model\Source\CouponRule</source_model>
-                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer.</comment>
+                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is &quot;All customers and guests&quot;, as their address is not verified.</comment>
                 </field>
             </group>
             <group id="reminder3" translate="label" sortOrder="40" showInDefault="1" showInWebsite="1"
@@ -93,7 +93,7 @@
                        showInWebsite="1" showInStore="0">
                     <label>Coupon</label>
                     <source_model>MageOS\AbandonedCart\Model\Source\CouponRule</source_model>
-                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer.</comment>
+                    <comment>Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with "Use Auto Generation" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is &quot;All customers and guests&quot;, as their address is not verified.</comment>
                 </field>
             </group>
             <group id="history" translate="label" sortOrder="50" showInDefault="1" showInWebsite="0"

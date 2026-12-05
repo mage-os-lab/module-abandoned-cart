@@ -55,7 +55,7 @@ Choose a reminder and a store view.,Choisissez un rappel et une vue magasin.
 No coupon,Aucun coupon
 %1 (inactive),%1 (inactive)
 Coupon,Coupon
-"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer.","Règle de prix panier qui génère un nouveau code de réduction pour chaque rappel envoyé, affiché dans l'e-mail. Seules les règles avec « Utiliser la génération automatique » sont listées ; le code suit leurs conditions et leurs utilisations par coupon et par client."
+"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified.","Règle de prix panier qui génère un nouveau code de réduction pour chaque rappel envoyé, affiché dans l'e-mail. Seules les règles avec « Utiliser la génération automatique » sont listées ; le code suit leurs conditions et leurs utilisations par coupon et par client. Les invités ne reçoivent pas de coupon lorsque Destinataires vaut « Tous les clients et invités », car leur adresse n'est pas vérifiée."
 Report and History,Rapport et historique
 Attribution Window (days),Fenêtre d'attribution (jours)
 An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.,Une commande passée depuis un panier relancé est comptée comme récupérée par son dernier rappel si elle est passée dans ce nombre de jours après celui-ci. 0 : quel que soit le délai.
@@ -85,3 +85,4 @@ Order #%1,Commande n° %1
 Newer,Plus récents
 Older,Plus anciens
 Your cart is saved. Click below to get it back.,Votre panier est sauvegardé. Cliquez ci-dessous pour le retrouver.
+Sign in to see your cart.,Connectez-vous pour voir votre panier.
