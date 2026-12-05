@@ -47,7 +47,7 @@ class Unsubscribe implements HttpGetActionInterface, HttpPostActionInterface, Cs
      */
     public function execute()
     {
-        $emailHash = $this->emailHash();
+        $emailHash = $this->reminderLink->getUnsubscribeEmailHash($this->request);
         $isPost = $this->request->isPost();
         if ($isPost && $emailHash !== null) {
             $this->reminderLink->optOut($emailHash);
@@ -66,17 +66,6 @@ class Unsubscribe implements HttpGetActionInterface, HttpPostActionInterface, Cs
         $page = $this->pageFactory->create();
         $page->getConfig()->getTitle()->set((string) __('Stop cart reminders'));
         return $page;
-    }
-
-    /**
-     * Hash of the address the reminder of the link went to, null for an invalid link
-     *
-     * @return string|null
-     */
-    private function emailHash(): ?string
-    {
-        $quoteId = $this->reminderLink->getUnsubscribeQuoteId($this->request);
-        return $quoteId === null ? null : $this->reminderLink->remindedEmailHash($quoteId);
     }
 
     /**

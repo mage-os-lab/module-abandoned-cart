@@ -15,8 +15,9 @@ use Magento\Quote\Model\Quote;
  * Resolves the cart of a reminder link from its id and token, and records what follows the last reminder.
  *
  * The cart stores a random secret; the cart link carries an HMAC of it and of its expiry under the deployment key,
- * so the secret showing up in the storefront (checkoutConfig.quoteData) is no link. The stop link is signed on the
- * cart id alone: it must keep working after the cart link expires and after the cart is deleted.
+ * so the secret showing up in the storefront (checkoutConfig.quoteData) is no link. The stop link carries the hash of
+ * the address its reminder went to, signed: it keeps opting out that address after the cart link expires, after the
+ * cart's reminders are credited to a restored cart, and after the cart and its history are deleted.
  */
 class ReminderLink
 {
@@ -49,14 +50,14 @@ class ReminderLink
     }
 
     /**
-     * Token of the stop link of a cart, which does not expire and still works once the cart is deleted
+     * Token of the stop link of a reminder sent to the e-mail hash, which does not expire
      *
-     * @param int $quoteId
+     * @param string $emailHash
      * @return string
      */
-    public function unsubscribeToken(int $quoteId): string
+    public function unsubscribeToken(string $emailHash): string
     {
-        return $this->encryptor->hash("unsubscribe:$quoteId");
+        return $emailHash . '.' . $this->encryptor->hash("unsubscribe:$emailHash");
     }
 
     /**
@@ -124,42 +125,29 @@ class ReminderLink
     }
 
     /**
-     * Cart id of the stop link, or null when the token does not match
+     * E-mail hash the reminder of the stop link went to, or null when the token does not match
+     *
+     * A link sent before stop links carried the hash names the cart: its last reminder gives the address, and the
+     * link no longer works once that history is gone, moved to a restored cart or deleted with the cart.
      *
      * @param RequestInterface $request
-     * @return int|null
+     * @return string|null
      */
-    public function getUnsubscribeQuoteId(RequestInterface $request): ?int
+    public function getUnsubscribeEmailHash(RequestInterface $request): ?string
     {
         $token = $this->tokenParam($request);
-        $quoteId = (int) $request->getParam('id');
         if ($token === null) {
             return null;
         }
-        if (hash_equals($this->unsubscribeToken($quoteId), $token)) {
-            return $quoteId;
+        if (str_contains($token, '.')) {
+            $emailHash = explode('.', $token, 2)[0];
+            return hash_equals($this->unsubscribeToken($emailHash), $token) ? $emailHash : null;
         }
+        $quoteId = (int) $request->getParam('id');
         $secret = (string) $this->loadQuote($quoteId)?->getData('abandoned_reminder_token');
-        return $secret !== '' && hash_equals($this->legacyToken($quoteId, $secret), $token) ? $quoteId : null;
-    }
-
-    /**
-     * Hash of the address the cart's last reminder went to, or of the cart's e-mail for one reminded before 1.3.0
-     *
-     * @param int $quoteId
-     * @return string|null
-     */
-    public function remindedEmailHash(int $quoteId): ?string
-    {
-        $hash = $this->lastEmailHash($quoteId);
-        $quote = $hash === null ? $this->loadQuote($quoteId) : null;
-        if ($quote === null) {
-            return $hash;
-        }
-        $email = (string) ($quote->getCustomerEmail()
-            ?: $quote->getShippingAddress()->getEmail()
-            ?: $quote->getBillingAddress()->getEmail());
-        return $email !== '' ? $this->emailHash($email) : null;
+        return $secret !== '' && hash_equals($this->legacyToken($quoteId, $secret), $token)
+            ? $this->lastEmailHash($quoteId)
+            : null;
     }
 
     /**

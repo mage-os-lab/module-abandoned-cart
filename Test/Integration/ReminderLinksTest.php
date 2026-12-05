@@ -10,6 +10,7 @@ use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Checkout\Test\Fixture\SetShippingAddress as SetShippingAddressFixture;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer;
 use Magento\Sales\Model\Order;
@@ -37,6 +38,7 @@ use Magento\TestFramework\TestCase\AbstractController;
 class ReminderLinksTest extends AbstractController
 {
     private const SECRET = 'cart-secret';
+    private const REMINDED = 'Reminded@Example.com';
 
     /**
      * The restore link copies the guest cart into the visitor's own cart, closes it and moves its reminders and the
@@ -103,7 +105,7 @@ class ReminderLinksTest extends AbstractController
     }
 
     /**
-     * The stop link keeps working once the cart is deleted, as Magento does with old carts.
+     * The stop link keeps working once the cart and its history are deleted, as Magento and the purge cron do.
      */
     public function testUnsubscribeWorksAfterTheCartIsDeleted(): void
     {
@@ -111,6 +113,10 @@ class ReminderLinksTest extends AbstractController
         $path = $this->link('unsubscribe');
         $resource = $this->_objectManager->get(ResourceConnection::class);
         $resource->getConnection()->delete($resource->getTableName('quote'), ['entity_id = ?' => $this->cartId()]);
+        $resource->getConnection()->delete(
+            $resource->getTableName('mageos_abandoned_cart_reminder'),
+            ['quote_id = ?' => $this->cartId()]
+        );
         $this->post($path);
 
         $this->assertSame([hash('sha256', 'reminded@example.com')], $this->optedOut());
@@ -128,13 +134,18 @@ class ReminderLinksTest extends AbstractController
     }
 
     /**
-     * Confirming records the address the last reminder went to, even when the cart now has another one; a wrong
-     * token records nothing.
+     * Confirming records the address the reminder went to, even when the cart now has another one and its reminders
+     * were credited to a restored cart; a wrong token, or another address under the token, records nothing.
      */
     public function testUnsubscribePostRecordsTheRemindedAddressOnlyWithTheRightToken(): void
     {
-        $this->logReminder(hash('sha256', 'reminded@example.com'));
+        $this->logReminder(hash('sha256', 'guest@example.com'));
+        $this->_objectManager->get(ReminderLink::class)->moveReminders($this->cartId(), $this->cartId() + 1000);
         $this->post($this->link('unsubscribe', 'wrong'));
+        $this->resetRequest();
+        $forged = hash('sha256', 'guest@example.com')
+            . strstr($this->_objectManager->get(ReminderLink::class)->unsubscribeToken(self::REMINDED), '.');
+        $this->post($this->link('unsubscribe', $forged));
         $this->assertSame([], $this->optedOut());
         $this->resetRequest();
 
@@ -143,13 +154,20 @@ class ReminderLinksTest extends AbstractController
     }
 
     /**
-     * A cart reminded before 1.3.0 has no address logged: the cart's own e-mail is opted out, lower-cased.
+     * A stop link sent before links carried the address opts out the cart's last reminded address, and nothing once
+     * that history moved to a restored cart: never the cart's current address.
      */
-    public function testUnsubscribeFallsBackToTheCartEmail(): void
+    public function testLegacyStopLinkOptsOutTheLastRemindedAddress(): void
     {
-        $this->post($this->link('unsubscribe'));
+        $legacy = $this->_objectManager->get(EncryptorInterface::class)->hash($this->cartId() . ':' . self::SECRET);
+        $this->_objectManager->get(ReminderLink::class)->moveReminders($this->cartId(), $this->cartId() + 1000);
+        $this->post($this->link('unsubscribe', $legacy));
+        $this->assertSame([], $this->optedOut());
+        $this->resetRequest();
 
-        $this->assertSame([hash('sha256', 'guest@example.com')], $this->optedOut());
+        $this->logReminder(hash('sha256', 'reminded@example.com'));
+        $this->post($this->link('unsubscribe', $legacy));
+        $this->assertSame([hash('sha256', 'reminded@example.com')], $this->optedOut());
     }
 
     /**
@@ -162,7 +180,7 @@ class ReminderLinksTest extends AbstractController
         $this->dispatch($path);
 
         $this->assertSame(200, $this->getResponse()->getHttpResponseCode());
-        $this->assertSame([hash('sha256', 'guest@example.com')], $this->optedOut());
+        $this->assertSame([hash('sha256', 'reminded@example.com')], $this->optedOut());
     }
 
     /**
@@ -245,7 +263,7 @@ class ReminderLinksTest extends AbstractController
         $reminderLink = $this->_objectManager->get(ReminderLink::class);
         $token ??= $action === 'restore'
             ? $reminderLink->restoreToken($this->cartId(), self::SECRET, time() + 3600)
-            : $reminderLink->unsubscribeToken($this->cartId());
+            : $reminderLink->unsubscribeToken($reminderLink->emailHash(self::REMINDED));
         $this->getRequest()->setParams(['id' => $this->cartId(), 'token' => $token]);
         return 'abandonedcart/reminder/' . $action;
     }

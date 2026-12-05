@@ -135,7 +135,7 @@ class SendReminders
     }
 
     /**
-     * Send reminder $step to the carts, under the emulation of each store view in turn
+     * Send reminder $step to the carts
      *
      * @param Quote[] $quotes
      * @param int $step
@@ -143,26 +143,15 @@ class SendReminders
      */
     private function remindBatch(array $quotes, int $step, int $sent): void
     {
-        $byStore = [];
         foreach ($quotes as $quote) {
-            $byStore[(int) $quote->getStoreId()][] = $quote;
-        }
-        foreach ($byStore as $storeId => $storeQuotes) {
-            $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
+            // A cart that cannot even be recorded (database error) is skipped: the others are still served.
             try {
-                foreach ($storeQuotes as $quote) {
-                    // A cart that cannot even be recorded (database error) is skipped: the others are still served.
-                    try {
-                        $this->remind($quote, $step, $sent);
-                    } catch (Throwable $e) {
-                        $this->logger->error(
-                            'Abandoned cart reminder failed for quote ' . $quote->getId(),
-                            ['exception' => $e]
-                        );
-                    }
-                }
-            } finally {
-                $this->emulation->stopEnvironmentEmulation();
+                $this->remind($quote, $step, $sent);
+            } catch (Throwable $e) {
+                $this->logger->error(
+                    'Abandoned cart reminder failed for quote ' . $quote->getId(),
+                    ['exception' => $e]
+                );
             }
         }
     }
@@ -187,24 +176,24 @@ class SendReminders
         $secret = (string) $quote->getData('abandoned_reminder_token') ?: bin2hex(random_bytes(32));
         $email = (string) $quote->getData('reminder_email');
         $emailHash = $this->reminderLink->emailHash($email);
-        $link = [
-            '_scope' => $storeId,
-            '_secure' => true,
-            '_nosid' => true,
-            '_query' => ['id' => $quoteId, 'token' => $this->reminderLink->unsubscribeToken($quoteId)],
-        ];
-        $cartLink = $link;
-        $cartLink['_query']['token'] = $this->reminderLink->restoreToken(
-            $quoteId,
-            $secret,
-            time() + ReminderLink::CART_LINK_DAYS * 86400
-        );
+        $link = ['_scope' => $storeId, '_secure' => true, '_nosid' => true];
+        $stopLink = $link + ['_query' => ['token' => $this->reminderLink->unsubscribeToken($emailHash)]];
+        $cartLink = $link + ['_query' => [
+            'id' => $quoteId,
+            'token' => $this->reminderLink->restoreToken(
+                $quoteId,
+                $secret,
+                time() + ReminderLink::CART_LINK_DAYS * 86400
+            ),
+        ]];
         if ($this->websiteValue('general/utm', $websiteId)) {
             $cartLink['_query'] += $this->reminderLink->utm($step);
         }
         $issues = [];
         $couponCode = null;
         $failed = false;
+        // per cart: the e-mail template stops the emulation it shares with this class once rendered
+        $this->emulation->startEnvironmentEmulation($storeId, Area::AREA_FRONTEND, true);
         try {
             $items = $this->items($quote);
             if (!$items) {
@@ -222,7 +211,7 @@ class SendReminders
                     'items' => $items,
                     'subtotal' => $this->price($quote, array_sum(array_column($items, 'amount'))),
                     'cart_url' => $this->url->getUrl('abandonedcart/reminder/restore', $cartLink),
-                    'unsubscribe_url' => $this->url->getUrl('abandonedcart/reminder/unsubscribe', $link),
+                    'unsubscribe_url' => $this->url->getUrl('abandonedcart/reminder/unsubscribe', $stopLink),
                     'coupon_code' => (string) $couponCode,
                 ]);
             }
@@ -232,6 +221,8 @@ class SendReminders
             if ($couponCode !== null) {
                 $this->coupon->cancel($couponCode);
             }
+        } finally {
+            $this->emulation->stopEnvironmentEmulation();
         }
         $retry = $failed ? $this->retry((int) $quote->getData('abandoned_reminder_failures')) : [];
         if ($failed) {
