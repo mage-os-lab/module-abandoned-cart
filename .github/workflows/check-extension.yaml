@@ -26,6 +26,7 @@ jobs:
     uses: graycoreio/github-actions-magento2/.github/workflows/check-extension.yaml@25def119d7a0f0aa5164e4780a604fb42b259d04 # v9.3.0
     with:
       matrix: ${{ needs.compute-matrix.outputs.matrix }}
+      magento_repository: https://repo.mage-os.org/
 
   composer-audit:
     runs-on: ubuntu-latest
