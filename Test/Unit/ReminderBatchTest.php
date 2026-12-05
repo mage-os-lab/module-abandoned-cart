@@ -47,9 +47,10 @@ class ReminderBatchTest extends TestCase
     }
 
     /**
-     * A full batch is followed by the next one in the same run, and each batch emulates each store view once.
+     * A full batch is followed by the next one in the same run, and each cart gets an emulation of its own: the
+     * e-mail template ends the emulation it shares with the cron once it has rendered.
      */
-    public function testRunTakesTheNextBatchAndEmulatesOncePerStore(): void
+    public function testRunTakesTheNextBatchAndEmulatesEachCart(): void
     {
         $batches = [$this->quotes(200), $this->quotes(3), []];
         $collections = array_map(fn (array $quotes) => $this->collection($quotes), $batches);
@@ -57,8 +58,8 @@ class ReminderBatchTest extends TestCase
         $factory->expects($this->exactly(2))->method('create')->willReturnOnConsecutiveCalls(...$collections);
 
         $emulation = $this->createMock(Emulation::class);
-        $emulation->expects($this->exactly(4))->method('startEnvironmentEmulation');
-        $emulation->expects($this->exactly(4))->method('stopEnvironmentEmulation');
+        $emulation->expects($this->exactly(203))->method('startEnvironmentEmulation');
+        $emulation->expects($this->exactly(203))->method('stopEnvironmentEmulation');
 
         $this->cron(['general/enabled' => '1', 'reminder1/delay_hours' => '24'], $factory, $emulation)->execute();
     }

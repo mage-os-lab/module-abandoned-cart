@@ -21,6 +21,7 @@ use ReflectionClass;
 class ReminderLinkTest extends TestCase
 {
     private const SECRET = 'cart-secret';
+    private const EMAIL_HASH = 'a1b2c3';
 
     /**
      * The cart link of a reminder names the reminder as its campaign.
@@ -82,23 +83,33 @@ class ReminderLinkTest extends TestCase
     public function testEachTokenOpensOnlyItsLink(): void
     {
         $link = $this->link();
-        $this->assertNull($link->getQuote($this->request($link->unsubscribeToken(7))));
+        $this->assertNull($link->getQuote($this->request($link->unsubscribeToken(self::EMAIL_HASH))));
         $this->assertNull(
-            $link->getUnsubscribeQuoteId($this->request($link->restoreToken(7, self::SECRET, time() + 60)))
+            $link->getUnsubscribeEmailHash($this->request($link->restoreToken(7, self::SECRET, time() + 60)))
         );
     }
 
     /**
-     * The stop link keeps working once the cart is deleted, and an old link (token of the cart secret) still works.
+     * The stop link gives its signed address without the cart nor its history; another address under its signature
+     * gives nothing.
      */
-    public function testStopLinkWorksWithoutTheCart(): void
+    public function testStopLinkCarriesItsAddress(): void
     {
-        $link = $this->link(cartExists: false);
-        $this->assertSame(7, $link->getUnsubscribeQuoteId($this->request($link->unsubscribeToken(7))));
-        $this->assertNull($link->getUnsubscribeQuoteId($this->request($link->unsubscribeToken(8))));
+        $link = $this->link(cartExists: false, recentReminder: false);
+        $token = $link->unsubscribeToken(self::EMAIL_HASH);
+        $this->assertSame(self::EMAIL_HASH, $link->getUnsubscribeEmailHash($this->request($token)));
+        $this->assertNull($link->getUnsubscribeEmailHash($this->request('d4e5f6' . strstr($token, '.'))));
+    }
 
+    /**
+     * An old stop link (token of the cart secret) gives the cart's last reminded address, nothing without it.
+     */
+    public function testLegacyStopLinkNeedsTheCartHistory(): void
+    {
         $legacy = $this->hmac('7:' . self::SECRET);
-        $this->assertSame(7, $this->link()->getUnsubscribeQuoteId($this->request($legacy)));
+        $this->assertSame(self::EMAIL_HASH, $this->link()->getUnsubscribeEmailHash($this->request($legacy)));
+        $this->assertNull($this->link(recentReminder: false)->getUnsubscribeEmailHash($this->request($legacy)));
+        $this->assertNull($this->link(cartExists: false)->getUnsubscribeEmailHash($this->request($legacy)));
     }
 
     /**
@@ -129,7 +140,7 @@ class ReminderLinkTest extends TestCase
      * Reminder link service over cart 7, with the given secret
      *
      * @param bool $cartExists
-     * @param bool $recentReminder whether cart 7 got a reminder within the cart link lifetime
+     * @param bool $recentReminder whether cart 7 got a reminder within the cart link lifetime, sent to EMAIL_HASH
      * @return ReminderLink
      */
     private function link(bool $cartExists = true, bool $recentReminder = true): ReminderLink
@@ -148,7 +159,7 @@ class ReminderLinkTest extends TestCase
         }
         $connection = $this->createStub(AdapterInterface::class);
         $connection->method('select')->willReturn($select);
-        $connection->method('fetchOne')->willReturn($recentReminder ? '1' : false);
+        $connection->method('fetchOne')->willReturn($recentReminder ? self::EMAIL_HASH : false);
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);
