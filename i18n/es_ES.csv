@@ -55,7 +55,7 @@ Choose a reminder and a store view.,Elige un recordatorio y una vista de tienda.
 No coupon,Sin cupón
 %1 (inactive),%1 (inactiva)
 Coupon,Cupón
-"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer.","Regla de precio del carrito que genera un nuevo código de cupón para cada recordatorio enviado, mostrado en el correo electrónico. Solo se listan las reglas con «Usar generación automática»; el código sigue sus condiciones y sus usos por cupón y por cliente."
+"Cart price rule that generates a new coupon code for each reminder sent, shown in the e-mail. Only rules with ""Use Auto Generation"" are listed; the code follows their conditions and their uses per coupon and per customer. Guests get no coupon when Recipients is ""All customers and guests"", as their address is not verified.","Regla de precio del carrito que genera un nuevo código de cupón para cada recordatorio enviado, mostrado en el correo electrónico. Solo se listan las reglas con «Usar generación automática»; el código sigue sus condiciones y sus usos por cupón y por cliente. Los invitados no reciben cupón cuando Destinatarios es «Todos los clientes e invitados», ya que su dirección no está verificada."
 Report and History,Informe e historial
 Attribution Window (days),Ventana de atribución (días)
 An order placed from a reminded cart counts as recovered by its last reminder if placed within this many days of it. 0: however late.,Un pedido realizado desde un carrito recordado cuenta como recuperado por su último recordatorio si se realiza en este número de días tras él. 0: sin importar el plazo.
@@ -85,3 +85,4 @@ Order #%1,Pedido n.º %1
 Newer,Más recientes
 Older,Más antiguos
 Your cart is saved. Click below to get it back.,Tu carrito está guardado. Haz clic abajo para recuperarlo.
+Sign in to see your cart.,Inicia sesión para ver tu carrito.
