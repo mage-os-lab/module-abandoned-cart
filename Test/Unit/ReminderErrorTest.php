@@ -54,6 +54,7 @@ class ReminderErrorTest extends TestCase
 
         $encryptor = $this->createStub(EncryptorInterface::class);
         $encryptor->method('hash')->willReturn('token');
+        $encryptor->method('encrypt')->willReturn('0:3:token');
 
         $cron = (new ReflectionClass(SendReminders::class))->newInstanceWithoutConstructor();
         $dependencies = [
