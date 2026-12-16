@@ -23,7 +23,7 @@ Upgrade: the update adds an index to the `quote` table and one to `mageos_abando
 ### Compatibility
 
 - `MageOS\AbandonedCart\Model\ReminderLink::token()` is replaced by `restoreToken()` (cart link, with its expiry) and `unsubscribeToken()` (stop link, the address hash encrypted): code that built reminder links with `token()` must move to them.
-- CI runs on Mage-OS 4.0.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.1.0.
+- CI runs on Mage-OS 4.2.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.5.0.
 
 ## [1.5.0] - 2026-11-28
 
