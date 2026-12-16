@@ -2,9 +2,11 @@
 
 All notable changes to this module are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-16
 
-Upgrade: the update adds an index to the `quote` table and one to `mageos_abandoned_cart_issue`. They are built online by InnoDB, but take a while on a large table: run `setup:upgrade` outside peak hours.
+Reminder links no longer act on a simple visit and expire after 7 days, stop links hide the address and survive a key change, and unverified guests no longer get a coupon.
+
+Upgrade: code that calls `ReminderLink::token()` must move to the new methods (see *Compatibility*), and with *All customers and guests* guests no longer receive a coupon. The update adds an index to the `quote` table and one to `mageos_abandoned_cart_issue`. They are built online by InnoDB, but take a while on a large table: run `setup:upgrade` outside peak hours.
 
 ### Changed
 

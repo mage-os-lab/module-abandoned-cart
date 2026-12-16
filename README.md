@@ -32,7 +32,7 @@ The module adds nothing to any checkout: it reads the guest's e-mail where the c
 
 The 1.5 features (coupon, history, attribution window, purge) live in the cron, the order observer and the admin: no storefront or checkout change. The coupon is a standard cart price rule code, entered wherever each checkout takes a coupon. They were checked by PHPStan, PHPCS and unit tests only; not run on a shop.
 
-The next version's changes (expiring cart links, no guest coupon with *All customers and guests*, sign-in for a customer's link, batches of the cron, test e-mail photos) live in the cron, the links' controllers and the admin. The customer's link sends to the core sign-in page (`customer/account/login`), the same on Luma and Hyvä. Checked by PHPStan, PHPCS, unit tests and CI integration tests, and run on a shop (Mage-OS 4.0.0, Hyvä, e-mails read in a mail catcher); not run on Luma.
+The changes of 2.0 (expiring cart links, no guest coupon with *All customers and guests*, sign-in for a customer's link, batches of the cron, test e-mail photos) live in the cron, the links' controllers and the admin. The customer's link sends to the core sign-in page (`customer/account/login`), the same on Luma and Hyvä. Checked by PHPStan, PHPCS, unit tests and CI integration tests, and run on a shop (Mage-OS 4.0.0, Hyvä, e-mails read in a mail catcher); not run on Luma.
 
 ## Installation
 
