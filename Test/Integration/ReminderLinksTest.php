@@ -135,7 +135,7 @@ class ReminderLinksTest extends AbstractController
 
     /**
      * Confirming records the address the reminder went to, even when the cart now has another one and its reminders
-     * were credited to a restored cart; a wrong token, or another address under the token, records nothing.
+     * were credited to a restored cart; a wrong or altered token records nothing.
      */
     public function testUnsubscribePostRecordsTheRemindedAddressOnlyWithTheRightToken(): void
     {
@@ -143,9 +143,9 @@ class ReminderLinksTest extends AbstractController
         $this->_objectManager->get(ReminderLink::class)->moveReminders($this->cartId(), $this->cartId() + 1000);
         $this->post($this->link('unsubscribe', 'wrong'));
         $this->resetRequest();
-        $forged = hash('sha256', 'guest@example.com')
-            . strstr($this->_objectManager->get(ReminderLink::class)->unsubscribeToken(self::REMINDED), '.');
-        $this->post($this->link('unsubscribe', $forged));
+        $token = $this->_objectManager->get(ReminderLink::class)
+            ->unsubscribeToken(hash('sha256', 'reminded@example.com'));
+        $this->post($this->link('unsubscribe', substr_replace($token, $token[20] === 'A' ? 'B' : 'A', 20, 1)));
         $this->assertSame([], $this->optedOut());
         $this->resetRequest();
 

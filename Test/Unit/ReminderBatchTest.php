@@ -125,7 +125,7 @@ class ReminderBatchTest extends TestCase
             'reminderLink' => new ReminderLink(
                 $this->createStub(CartRepositoryInterface::class),
                 $resource,
-                $this->createStub(EncryptorInterface::class)
+                $this->createConfiguredStub(EncryptorInterface::class, ['hash' => 'token', 'encrypt' => '0:3:token'])
             ),
             'coupon' => $coupon,
         ];

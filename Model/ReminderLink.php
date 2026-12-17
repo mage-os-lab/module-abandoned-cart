@@ -6,6 +6,7 @@ namespace MageOS\AbandonedCart\Model;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Sql\Expression;
+use Magento\Framework\Encryption\Encryptor;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
@@ -16,13 +17,16 @@ use Magento\Quote\Model\Quote;
  *
  * The cart stores a random secret; the cart link carries an HMAC of it and of its expiry under the deployment key,
  * so the secret showing up in the storefront (checkoutConfig.quoteData) is no link. The stop link carries the hash of
- * the address its reminder went to, signed: it keeps opting out that address after the cart link expires, after the
- * cart's reminders are credited to a restored cart, and after the cart and its history are deleted.
+ * the address its reminder went to, encrypted under the deployment key, so it does not reveal the address and still
+ * opens after a key change: it keeps opting out that address after the cart link expires, after the cart's reminders
+ * are credited to a restored cart, and after the cart and its history are deleted.
  */
 class ReminderLink
 {
     /** Days a cart link works after its reminder is sent. */
     public const CART_LINK_DAYS = 7;
+
+    private const UNSUBSCRIBE_PREFIX = 'unsubscribe:';
 
     /**
      * @param CartRepositoryInterface $quoteRepository
@@ -57,7 +61,7 @@ class ReminderLink
      */
     public function unsubscribeToken(string $emailHash): string
     {
-        return $emailHash . '.' . $this->encryptor->hash("unsubscribe:$emailHash");
+        return $this->encryptor->encrypt(self::UNSUBSCRIBE_PREFIX . $emailHash);
     }
 
     /**
@@ -139,9 +143,8 @@ class ReminderLink
         if ($token === null) {
             return null;
         }
-        if (str_contains($token, '.')) {
-            $emailHash = explode('.', $token, 2)[0];
-            return hash_equals($this->unsubscribeToken($emailHash), $token) ? $emailHash : null;
+        if (str_contains($token, ':')) {
+            return $this->decryptEmailHash($token);
         }
         $quoteId = (int) $request->getParam('id');
         $secret = (string) $this->loadQuote($quoteId)?->getData('abandoned_reminder_token');
@@ -254,6 +257,24 @@ class ReminderLink
     private function legacyToken(int $quoteId, string $secret): string
     {
         return $this->encryptor->hash($quoteId . ':' . $secret);
+    }
+
+    /**
+     * E-mail hash in an encrypted stop link token, null when it does not decrypt to one
+     *
+     * Only the authenticated cipher is accepted: older ciphers the encryptor still reads would decrypt a forged token
+     * to noise without failing.
+     *
+     * @param string $token
+     * @return string|null
+     */
+    private function decryptEmailHash(string $token): ?string
+    {
+        if (!preg_match('#^\d+:' . Encryptor::CIPHER_AEAD_CHACHA20POLY1305 . ':[A-Za-z0-9+/]+={0,2}$#', $token)) {
+            return null;
+        }
+        $pattern = '/^' . self::UNSUBSCRIBE_PREFIX . '([0-9a-f]{64})$/';
+        return preg_match($pattern, $this->encryptor->decrypt($token), $match) ? $match[1] : null;
     }
 
     /**

@@ -8,7 +8,10 @@ use Magento\Framework\App\RequestInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\DB\Adapter\AdapterInterface;
 use Magento\Framework\DB\Select;
-use Magento\Framework\Encryption\EncryptorInterface;
+use Magento\Framework\App\DeploymentConfig;
+use Magento\Framework\Encryption\Encryptor;
+use Magento\Framework\Encryption\KeyValidator;
+use Magento\Framework\Math\Random;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\CartRepositoryInterface;
 use Magento\Quote\Model\Quote;
@@ -21,7 +24,9 @@ use ReflectionClass;
 class ReminderLinkTest extends TestCase
 {
     private const SECRET = 'cart-secret';
-    private const EMAIL_HASH = 'a1b2c3';
+    private const EMAIL_HASH = 'a3c9ed4d4c4d6b0b0e9b3a3b1d4c9f1e2a5b8c7d6e5f4a3b2c1d0e9f8a7b6c5d';
+    private const KEY = 'abcdefghijklmnopqrstuvwxyz012345';
+    private const NEW_KEY = '543210zyxwvutsrqponmlkjihgfedcba';
 
     /**
      * The cart link of a reminder names the reminder as its campaign.
@@ -90,15 +95,43 @@ class ReminderLinkTest extends TestCase
     }
 
     /**
-     * The stop link gives its signed address without the cart nor its history; another address under its signature
-     * gives nothing.
+     * The stop link gives its address without the cart nor its history, and does not show it; an altered token, or
+     * another value encrypted under the key, gives nothing.
      */
-    public function testStopLinkCarriesItsAddress(): void
+    public function testStopLinkCarriesItsAddressEncrypted(): void
     {
         $link = $this->link(cartExists: false, recentReminder: false);
         $token = $link->unsubscribeToken(self::EMAIL_HASH);
+        $this->assertStringNotContainsString(self::EMAIL_HASH, $token);
         $this->assertSame(self::EMAIL_HASH, $link->getUnsubscribeEmailHash($this->request($token)));
-        $this->assertNull($link->getUnsubscribeEmailHash($this->request('d4e5f6' . strstr($token, '.'))));
+
+        $payload = base64_decode(substr($token, 4));
+        $altered = substr($token, 0, 4) . base64_encode(substr($payload, 0, -1) . chr(ord(substr($payload, -1)) ^ 1));
+        $this->assertNull($link->getUnsubscribeEmailHash($this->request($altered)));
+        $foreign = $this->encryptor()->encrypt(self::EMAIL_HASH);
+        $this->assertNull($link->getUnsubscribeEmailHash($this->request($foreign)));
+    }
+
+    /**
+     * Stop links keep working after the deployment key is changed, which keeps the old key to read them.
+     */
+    public function testStopLinkSurvivesAKeyChange(): void
+    {
+        $token = $this->link()->unsubscribeToken(self::EMAIL_HASH);
+        $changed = $this->link(encryptor: $this->encryptor(self::KEY . "\n" . self::NEW_KEY));
+        $this->assertSame(self::EMAIL_HASH, $changed->getUnsubscribeEmailHash($this->request($token)));
+        $this->assertNull(
+            $this->link(encryptor: $this->encryptor(self::NEW_KEY))->getUnsubscribeEmailHash($this->request($token))
+        );
+    }
+
+    /**
+     * A token in an unauthenticated cipher the encryptor still reads is refused, whatever it decrypts to.
+     */
+    public function testStopLinkRefusesOldCiphers(): void
+    {
+        $rijndael = '0:2:' . base64_encode(self::EMAIL_HASH);
+        $this->assertNull($this->link()->getUnsubscribeEmailHash($this->request($rijndael)));
     }
 
     /**
@@ -133,7 +166,20 @@ class ReminderLinkTest extends TestCase
      */
     private function hmac(string $data): string
     {
-        return hash_hmac('sha256', $data, 'deployment-key');
+        return $this->encryptor()->hash($data);
+    }
+
+    /**
+     * Encryptor of a deployment with the given keys, one per line, the last one current
+     *
+     * @param string $keys
+     * @return Encryptor
+     */
+    private function encryptor(string $keys = self::KEY): Encryptor
+    {
+        $config = $this->createStub(DeploymentConfig::class);
+        $config->method('get')->willReturn($keys);
+        return new Encryptor(new Random(), $config, new KeyValidator());
     }
 
     /**
@@ -141,10 +187,14 @@ class ReminderLinkTest extends TestCase
      *
      * @param bool $cartExists
      * @param bool $recentReminder whether cart 7 got a reminder within the cart link lifetime, sent to EMAIL_HASH
+     * @param Encryptor|null $encryptor
      * @return ReminderLink
      */
-    private function link(bool $cartExists = true, bool $recentReminder = true): ReminderLink
-    {
+    private function link(
+        bool $cartExists = true,
+        bool $recentReminder = true,
+        ?Encryptor $encryptor = null
+    ): ReminderLink {
         $quote = (new ReflectionClass(Quote::class))->newInstanceWithoutConstructor();
         $quote->setData(['id' => 7, 'abandoned_reminder_token' => self::SECRET]);
         $quotes = $this->createStub(CartRepositoryInterface::class);
@@ -163,8 +213,6 @@ class ReminderLinkTest extends TestCase
         $resource = $this->createStub(ResourceConnection::class);
         $resource->method('getConnection')->willReturn($connection);
         $resource->method('getTableName')->willReturnArgument(0);
-        $encryptor = $this->createStub(EncryptorInterface::class);
-        $encryptor->method('hash')->willReturnCallback(fn (string $data) => $this->hmac($data));
-        return new ReminderLink($quotes, $resource, $encryptor);
+        return new ReminderLink($quotes, $resource, $encryptor ?? $this->encryptor());
     }
 }
