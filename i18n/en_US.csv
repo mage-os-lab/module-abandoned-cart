@@ -66,6 +66,7 @@ E-mail sent,E-mail sent
 Sending failed,Sending failed
 Not sent,Not sent
 No product of the cart is for sale any more.,No product of the cart is for sale any more.
+The address placed an order after this cart was left.,The address placed an order after this cart was left.
 The address already got 3 reminders this week.,The address already got 3 reminders this week.
 The e-mail could not be sent; it will be tried again.,The e-mail could not be sent; it will be tried again.
 "The e-mail could not be sent, for the last time; the reminder is passed over.","The e-mail could not be sent, for the last time; the reminder is passed over."

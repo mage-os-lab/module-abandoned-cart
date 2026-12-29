@@ -237,6 +237,7 @@ class Report implements ArgumentInterface
     {
         return match ($reason) {
             SendReminders::ISSUE_NOTHING_FOR_SALE => __('No product of the cart is for sale any more.'),
+            SendReminders::ISSUE_ORDERED => __('The address placed an order after this cart was left.'),
             SendReminders::ISSUE_ADDRESS_LIMIT => __('The address already got 3 reminders this week.'),
             SendReminders::ISSUE_SEND_RETRY => __('The e-mail could not be sent; it will be tried again.'),
             SendReminders::ISSUE_SEND_GIVEN_UP => __(

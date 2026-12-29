@@ -16,6 +16,7 @@ use Magento\Newsletter\Model\SubscriptionManagerInterface;
 use Magento\Quote\Test\Fixture\AddProductToCart as AddProductToCartFixture;
 use Magento\Quote\Test\Fixture\CustomerCart as CustomerCartFixture;
 use Magento\Quote\Test\Fixture\GuestCart as GuestCartFixture;
+use Magento\Sales\Model\Order;
 use Magento\TestFramework\Fixture\Config;
 use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DataFixtureStorageManager;
@@ -200,6 +201,47 @@ class SendRemindersTest extends TestCase
     }
 
     /**
+     * An address that ordered after leaving the cart, from another cart, is not reminded: the history says why.
+     */
+    #[
+        Config('mageos_abandoned_cart/general/enabled', 1, 'website', 'base'),
+        Config('mageos_abandoned_cart/general/recipients', 'all', 'website', 'base'),
+    ]
+    public function testAddressThatOrderedSinceGetsNoReminder(): void
+    {
+        $this->order(1, 24, Order::STATE_NEW);
+
+        $this->assertSame(1, $this->runOnOldCart());
+        $this->assertSame([], $this->loggedSteps());
+        $this->assertSame([SendReminders::ISSUE_ORDERED], $this->issues());
+    }
+
+    /**
+     * An order placed before the cart was left, canceled, or placed on another website does not stop the reminder.
+     */
+    #[
+        Config('mageos_abandoned_cart/general/enabled', 1, 'website', 'base'),
+        Config('mageos_abandoned_cart/general/recipients', 'all', 'website', 'base'),
+    ]
+    public function testOtherOrdersDoNotStopTheReminder(): void
+    {
+        $this->connection()->insert($this->table('store_website'), ['code' => 'other', 'name' => 'Other']);
+        $websiteId = (int) $this->connection()->lastInsertId($this->table('store_website'));
+        $this->connection()->insert(
+            $this->table('store'),
+            ['code' => 'other', 'website_id' => $websiteId, 'group_id' => 1, 'name' => 'Other']
+        );
+        $storeId = (int) $this->connection()->lastInsertId($this->table('store'));
+        $this->order(1, 72, Order::STATE_COMPLETE);
+        $this->order(1, 24, Order::STATE_CANCELED);
+        $this->order($storeId, 24, Order::STATE_NEW);
+
+        $this->assertSame(1, $this->runOnOldCart());
+        $this->assertSame(['1'], $this->loggedSteps());
+        $this->assertSame([], $this->issues());
+    }
+
+    /**
      * A guest cart is reminded through the e-mail saved on its address, with a token for the restore link.
      */
     #[
@@ -295,6 +337,23 @@ class SendRemindersTest extends TestCase
         );
         $this->runCron();
         return $this->reminderCount();
+    }
+
+    /**
+     * Record an order of the fixture customer's address, placed $hoursAgo hours ago.
+     *
+     * @param int $storeId
+     * @param int $hoursAgo
+     * @param string $state
+     */
+    private function order(int $storeId, int $hoursAgo, string $state): void
+    {
+        $this->connection()->insert($this->table('sales_order'), [
+            'store_id' => $storeId,
+            'state' => $state,
+            'customer_email' => $this->customerEmail(),
+            'created_at' => gmdate('Y-m-d H:i:s', time() - $hoursAgo * 3600),
+        ]);
     }
 
     /**

@@ -21,6 +21,7 @@ use Magento\Quote\Model\Quote;
 use Magento\Quote\Model\Quote\Item;
 use Magento\Quote\Model\ResourceModel\Quote\Collection;
 use Magento\Quote\Model\ResourceModel\Quote\CollectionFactory;
+use Magento\Sales\Model\Order;
 use Magento\Store\Model\App\Emulation;
 use Magento\Store\Model\ScopeInterface;
 use Magento\Store\Model\StoreManagerInterface;
@@ -57,6 +58,7 @@ class SendReminders
 
     /** Reasons recorded in the history when a reminder is not sent as planned. */
     public const ISSUE_NOTHING_FOR_SALE = 'nothing_for_sale';
+    public const ISSUE_ORDERED = 'ordered';
     public const ISSUE_ADDRESS_LIMIT = 'address_limit';
     public const ISSUE_SEND_RETRY = 'send_retry';
     public const ISSUE_SEND_GIVEN_UP = 'send_given_up';
@@ -159,10 +161,10 @@ class SendReminders
     /**
      * Send reminder $step to the cart and record it, or record in the history why it was not sent
      *
-     * A cart with nothing left to buy (products disabled or out of stock), or whose address already got its weekly
-     * reminders, gets the step recorded without an e-mail, so it does not come back at every run and hold a place
-     * in the batch. A cart whose e-mail fails keeps its step and comes back after the delays of RETRY_HOURS.
-     * Runs under the emulation of the cart's store, for its stock, image sizes and media URL.
+     * A cart with nothing left to buy (products disabled or out of stock), or whose address has ordered since or
+     * already got its weekly reminders, gets the step recorded without an e-mail, so it does not come back at every
+     * run and hold a place in the batch. A cart whose e-mail fails keeps its step and comes back after the delays of
+     * RETRY_HOURS. Runs under the emulation of the cart's store, for its stock, image sizes and media URL.
      *
      * @param Quote $quote
      * @param int $step
@@ -198,6 +200,8 @@ class SendReminders
             $items = $this->items($quote);
             if (!$items) {
                 $issues[] = self::ISSUE_NOTHING_FOR_SALE;
+            } elseif ($this->orderedSince($email, (string) $quote->getData('updated_at'), $websiteId)) {
+                $issues[] = self::ISSUE_ORDERED;
             } elseif ($this->sentToAddress($emailHash) >= self::MAX_PER_ADDRESS) {
                 $issues[] = self::ISSUE_ADDRESS_LIMIT;
             } else {
@@ -292,6 +296,32 @@ class SendReminders
             'abandoned_reminder_failures' => $failures + 1,
             'abandoned_reminder_retry_at' => gmdate('Y-m-d H:i:s', time() + self::RETRY_HOURS[$failures] * 3600),
         ];
+    }
+
+    /**
+     * Whether the address placed an order on the website after the date, from another cart (other device, guest)
+     *
+     * A canceled order does not count: its payment may have failed, and the cart is still worth a reminder.
+     * sales_order has no index on the e-mail: the date, at most MAX_AGE_HOURS ago, bounds the search.
+     *
+     * @param string $email
+     * @param string $date
+     * @param int $websiteId
+     * @return bool
+     */
+    private function orderedSince(string $email, string $date, int $websiteId): bool
+    {
+        $connection = $this->resource->getConnection();
+        return (bool) $connection->fetchOne(
+            $connection->select()
+                ->from(['o' => $this->resource->getTableName('sales_order')], ['entity_id'])
+                ->join(['s' => $this->resource->getTableName('store')], 's.store_id = o.store_id', [])
+                ->where('o.created_at > ?', $date)
+                ->where('o.customer_email = ?', $email)
+                ->where('o.state <> ?', Order::STATE_CANCELED)
+                ->where('s.website_id = ?', $websiteId)
+                ->limit(1)
+        );
     }
 
     /**
