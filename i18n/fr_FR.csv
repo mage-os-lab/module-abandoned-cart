@@ -66,6 +66,7 @@ E-mail sent,E-mail envoyé
 Sending failed,Échec de l'envoi
 Not sent,Non envoyé
 No product of the cart is for sale any more.,Plus aucun produit du panier n'est en vente.
+The address placed an order after this cart was left.,L'adresse a passé une commande après l'abandon de ce panier.
 The address already got 3 reminders this week.,L'adresse a déjà reçu 3 rappels cette semaine.
 The e-mail could not be sent; it will be tried again.,L'e-mail n'a pas pu être envoyé ; il sera de nouveau tenté.
 "The e-mail could not be sent, for the last time; the reminder is passed over.","L'e-mail n'a pas pu être envoyé, pour la dernière fois ; le rappel est abandonné."

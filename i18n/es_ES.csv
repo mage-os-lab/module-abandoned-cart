@@ -66,6 +66,7 @@ E-mail sent,Correo electrónico enviado
 Sending failed,Error de envío
 Not sent,No enviado
 No product of the cart is for sale any more.,Ningún producto del carrito está ya a la venta.
+The address placed an order after this cart was left.,La dirección realizó un pedido después de abandonar este carrito.
 The address already got 3 reminders this week.,La dirección ya recibió 3 recordatorios esta semana.
 The e-mail could not be sent; it will be tried again.,No se pudo enviar el correo electrónico; se volverá a intentar.
 "The e-mail could not be sent, for the last time; the reminder is passed over.","No se pudo enviar el correo electrónico, por última vez; se omite el recordatorio."
