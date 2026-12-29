@@ -2,7 +2,7 @@
 
 All notable changes to this module are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - 2026-12-16
+## [2.0.0] - 2026-12-29
 
 Reminder links no longer act on a simple visit and expire after 7 days, stop links hide the address and survive a key change, and unverified guests no longer get a coupon.
 
@@ -25,7 +25,7 @@ Upgrade: code that calls `ReminderLink::token()` must move to the new methods (s
 ### Compatibility
 
 - `MageOS\AbandonedCart\Model\ReminderLink::token()` is replaced by `restoreToken()` (cart link, with its expiry) and `unsubscribeToken()` (stop link, the address hash encrypted): code that built reminder links with `token()` must move to them.
-- CI runs on Mage-OS 4.2.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 9.5.0.
+- CI runs on Mage-OS 4.2.0 instead of 3.6.0: the module still installs on Mage-OS 3.6 and Magento Open Source 2.4.9, but is no longer tested there. PHP 8.3 to 8.5, as before. Development tools: PHPUnit 12 or 13.4 depending on the PHP version, Magento Coding Standard 42, phpstan-magento 0.45, check-extension actions 10.0.1.
 
 ## [1.5.0] - 2026-11-28
 
