@@ -2,7 +2,7 @@
 
 All notable changes to this module are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [2.0.0] - 2026-12-16
+## [2.0.0] - 2026-12-29
 
 Reminder links no longer act on a simple visit and expire after 7 days, stop links hide the address and survive a key change, and unverified guests no longer get a coupon.
 
